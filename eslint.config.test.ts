@@ -8,7 +8,7 @@ async function brokenRules(filePath: string, source: string) {
   return result?.messages.map((message) => message.ruleId);
 }
 
-describe("imports in src/galaxy", () => {
+describe.each(["src/galaxy", "src/history"])("imports in %s", (folder) => {
   test.each([
     "three",
     "three/webgpu",
@@ -26,7 +26,7 @@ describe("imports in src/galaxy", () => {
     "../../src/scene/Planet",
   ])("%s is rejected", async (name) => {
     const rejected = ["no-restricted-imports"];
-    const file = "src/galaxy/example.ts";
+    const file = `${folder}/example.ts`;
 
     expect(await brokenRules(file, `import "${name}";`)).toEqual(rejected);
     expect(
@@ -37,7 +37,7 @@ describe("imports in src/galaxy", () => {
 
   test("nested files are checked too", async () => {
     expect(
-      await brokenRules("src/galaxy/paths/example.ts", `import "../../scene/Ship";`),
+      await brokenRules(`${folder}/nested/example.ts`, `import "../../scene/Ship";`),
     ).toEqual(["no-restricted-imports"]);
   });
 
@@ -45,7 +45,7 @@ describe("imports in src/galaxy", () => {
     `export const load = () => import("three");`,
     `export type Vector = import("three").Vector3;`,
   ])("%s is rejected", async (source) => {
-    expect(await brokenRules("src/galaxy/example.ts", source)).toEqual([
+    expect(await brokenRules(`${folder}/example.ts`, source)).toEqual([
       "no-restricted-syntax",
     ]);
   });
@@ -54,7 +54,7 @@ describe("imports in src/galaxy", () => {
     "%s is allowed",
     async (name) => {
       expect(
-        await brokenRules("src/galaxy/example.ts", `import "${name}";`),
+        await brokenRules(`${folder}/example.ts`, `import "${name}";`),
       ).toEqual([]);
     },
   );

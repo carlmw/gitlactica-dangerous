@@ -4,7 +4,7 @@ import reactHooks from "eslint-plugin-react-hooks";
 import tseslint from "typescript-eslint";
 
 export default defineConfig(
-  globalIgnores(["dist", "playwright-report", "test-results"]),
+  globalIgnores([".claude", "dist", "playwright-report", "test-results"]),
   js.configs.recommended,
   tseslint.configs.strict,
   {
@@ -12,8 +12,8 @@ export default defineConfig(
     extends: [reactHooks.configs.flat.recommended],
   },
   {
-    // The galaxy logic is pure, so it can't depend on rendering.
-    files: ["src/galaxy/**/*.{ts,tsx}"],
+    // The data and the galaxy logic are pure, so they can't depend on rendering.
+    files: ["src/{galaxy,history}/**/*.{ts,tsx}"],
     rules: {
       "no-restricted-imports": [
         "error",
@@ -21,11 +21,11 @@ export default defineConfig(
           patterns: [
             {
               regex: "^(three|react|react-dom)(/|$)|^@react-three/",
-              message: "src/galaxy must not use three.js or React.",
+              message: "src/galaxy and src/history must not use three.js or React.",
             },
             {
               regex: "(^|/)\\.\\./(src/)?(scene|hud)(/|$)",
-              message: "src/galaxy must not use src/scene or src/hud.",
+              message: "src/galaxy and src/history must not use src/scene or src/hud.",
             },
           ],
         },
@@ -35,9 +35,13 @@ export default defineConfig(
         "error",
         {
           selector: "ImportExpression, TSImportType",
-          message: "Use a normal import in src/galaxy, so lint can check it.",
+          message: "Use a normal import here, so lint can check it.",
         },
       ],
     },
+  },
+  {
+    files: ["**/*.test.{ts,tsx}"],
+    rules: { "@typescript-eslint/no-non-null-assertion": "off" },
   },
 );
