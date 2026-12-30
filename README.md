@@ -2,7 +2,7 @@
 
 A space simulator that visualises git activity across many repos. Repos are planets, committers are spaceships, and code travels between them as beams.
 
-It is being rebuilt from scratch, and so far it is only an empty 3D canvas. The first stage is a [moving galaxy with made-up data](docs/specs/stage-1-moving-galaxy.md). The [brief](docs/brief.md) covers the wider plan.
+It is being rebuilt from scratch. So far it shows made-up repos as plain planets that appear, grow and shrink as commits happen. The first stage is a [moving galaxy with made-up data](docs/specs/stage-1-moving-galaxy.md). The [brief](docs/brief.md) covers the wider plan.
 
 ## Run it
 
@@ -14,6 +14,12 @@ pnpm dev
 ```
 
 Then open the address it prints.
+
+- **Time:** press Play or Pause, or drag the date.
+- **Camera:** drag to orbit, right-drag to pan, and scroll to zoom. On a touch screen, use one finger to orbit, and two to pan and zoom.
+- **Planets:** click one to move in on it, and press Overview to go back.
+
+The made-up data comes in three sizes: small, typical and stress. Each is the same every time. Values to adjust by eye, such as the speed and planet sizes, are in [`src/settings.ts`](src/settings.ts).
 
 ## Commands
 

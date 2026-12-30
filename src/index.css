@@ -7,5 +7,82 @@ body,
 
 body {
   background: #000;
+  color: #e6ebf2;
+  color-scheme: dark;
+  font: 16px/1.5 system-ui, sans-serif;
   overflow: hidden;
+}
+
+button,
+select {
+  font: inherit;
+  min-height: 44px;
+  padding: 0 1em;
+}
+
+:focus-visible {
+  outline: 2px solid #9ecbff;
+  outline-offset: 2px;
+}
+
+.dataset,
+.focus,
+.timeline {
+  position: fixed;
+  display: flex;
+  align-items: center;
+  gap: 0.75em;
+}
+
+.focus {
+  top: 1rem;
+  left: 1rem;
+}
+
+.dataset {
+  top: 1rem;
+  right: 1rem;
+}
+
+.timeline {
+  inset: auto 1rem 1rem;
+}
+
+.timeline button {
+  min-width: 6em;
+}
+
+.date {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.75em;
+}
+
+.date input {
+  flex: 1 1 12rem;
+  min-width: 0;
+  min-height: 44px;
+  touch-action: none;
+}
+
+.date time {
+  font-variant-numeric: tabular-nums;
+}
+
+.data-error {
+  box-sizing: border-box;
+  height: 100%;
+  max-width: 45rem;
+  margin: 0 auto;
+  padding: 5rem 1rem 1rem;
+  overflow: auto;
+}
+
+@media (max-width: 40rem) {
+  .focus {
+    flex-direction: column;
+    align-items: flex-start;
+  }
 }
