@@ -48,16 +48,14 @@ export function CameraRig({ positions, goal }: Props) {
     const overview = overviewOf([...positions.values()], aspect);
     orbit.maxDistance = distanceOf(overview) * settings.camera.furthest;
 
-    const from: View = { position: camera.position.toArray(), target: orbit.target.toArray() };
+    // The first view is where the camera starts, so there is no flight to it.
+    const isOpening = !hasOpened.current;
+    const from: View = isOpening
+      ? overview
+      : { position: camera.position.toArray(), target: orbit.target.toArray() };
     const planet = goal.repoId === null ? undefined : positions.get(goal.repoId);
-    if (planet) {
-      flight.current = { from, to: focusOn(planet, from, aspect), seconds: 0 };
-    } else if (hasOpened.current) {
-      flight.current = { from, to: overview, seconds: 0 };
-    } else {
-      // The first overview is where the camera starts, so there is no flight.
-      flight.current = { from: overview, to: overview, seconds: 0 };
-    }
+    const to = planet ? focusOn(planet, from, aspect) : overview;
+    flight.current = { from: isOpening ? to : from, to, seconds: 0 };
     hasOpened.current = true;
   }, [camera, getState, goal, positions]);
 

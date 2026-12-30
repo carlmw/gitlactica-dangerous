@@ -11,6 +11,28 @@ test("opens on the typical dataset, paused at the start, with labelled controls"
   expect(html).toContain(">Overview</button>");
   expect(html).toMatch(/<option value="typical" selected="">Typical<\/option>/);
   expect(html).toContain('aria-valuetext="Wed 1 Jul 2026, 00:00 UTC"');
+  for (const label of ["Previous commit", "Play backwards", "Next commit"]) {
+    expect(html).toContain(`>${label}</button>`);
+  }
+  expect(html).toMatch(/<option value="21600000" selected="">6 hours per second<\/option>/);
+  expect(html).toMatch(/<input type="checkbox" checked=""\/>Skip quiet periods/);
+  expect(html).toMatch(/<svg role="img" aria-label="Chart of [\d,]+ commits over 90 days\./);
+});
+
+test("opens at the moment and view in the address", () => {
+  const search = "?dataset=small&date=2026-03-06T14:22:05.007Z&speed=1d&skip=off&planet=web";
+  const html = renderToString(<App search={search} />);
+  expect(html).toMatch(/<option value="small" selected="">/);
+  expect(html).toContain('dateTime="2026-03-06T14:22:05.007Z"');
+  expect(html).toMatch(/<option value="86400000" selected="">1 day per second<\/option>/);
+  expect(html).toMatch(/<input type="checkbox"\/>Skip quiet periods/);
+  expect(html).toContain("Looking at harbour/web");
+});
+
+test("an address with an unknown planet and a date outside the history still opens", () => {
+  const html = renderToString(<App search="?dataset=small&date=2031-01-01&planet=gone" />);
+  expect(html).toContain('dateTime="2026-03-16T00:00:00.000Z"');
+  expect(html).not.toContain("Looking at");
 });
 
 test("invalid data shows what is wrong in place of the scene", () => {

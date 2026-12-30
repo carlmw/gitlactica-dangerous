@@ -15,7 +15,9 @@ pnpm dev
 
 Then open the address it prints.
 
-- **Time:** press Play or Pause, or drag the date.
+- **Time:** play forwards or backwards, step from commit to commit, or drag the date. The chart behind the date shows how busy each period was.
+- **Pace:** choose a speed, and whether to skip quiet periods.
+- **Sharing:** copy the page address to share the same moment and view.
 - **Camera:** drag to orbit, right-drag to pan, and scroll to zoom. On a touch screen, use one finger to orbit, and two to pan and zoom.
 - **Planets:** click one to move in on it, and press Overview to go back.
 

@@ -14,7 +14,7 @@ export function Scene({ player, goal, onSelect }: Props) {
       <ambientLight intensity={0.5} />
       <directionalLight position={[2, 3, 1]} intensity={2.5} />
       <Planets player={player} onSelect={onSelect} />
-      <CameraRig positions={player.schedule.positions} goal={goal} />
+      <CameraRig positions={player.getSchedule().positions} goal={goal} />
     </Canvas>
   );
 }

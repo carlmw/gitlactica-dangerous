@@ -3,9 +3,10 @@ import { PerspectiveCamera, Vector3 } from "three";
 import { layoutPlanets } from "../src/galaxy/layout";
 import { datasets } from "../src/history/datasets";
 import { overviewOf } from "../src/scene/views";
-import { DAY, settings } from "../src/settings";
+import { DAY, HOUR, settings } from "../src/settings";
 
 const typical = datasets.typical.create();
+const small = datasets.small.create();
 const positions = layoutPlanets(typical.repos);
 
 /** Where a planet's centre is on the page, seen from the overview. */
@@ -25,7 +26,7 @@ function onScreen(page: Page, repoName: string) {
 }
 
 const slider = (page: Page) => page.getByRole("slider", { name: "Date" });
-const button = (page: Page, name: string) => page.getByRole("button", { name });
+const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const shownDate = async (page: Page) =>
   Date.parse((await page.locator("time").getAttribute("datetime")) ?? "");
 
@@ -42,6 +43,12 @@ async function settledPicture(page: Page) {
   return picture;
 }
 
+/** Just the part above the controls, which change when a setting does. */
+async function galaxyPicture(page: Page) {
+  await settledPicture(page);
+  return page.screenshot({ clip: { x: 0, y: 80, width: 1280, height: 480 } });
+}
+
 test.beforeEach(async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("canvas")).toBeVisible();
@@ -56,6 +63,101 @@ test("plays and pauses", async ({ page }) => {
   const paused = await shownDate(page);
   await page.waitForTimeout(500);
   expect(await shownDate(page)).toBe(paused);
+});
+
+test("plays backwards, and pauses at the start", async ({ page }) => {
+  await page.goto("/?dataset=small&date=2026-03-03&speed=6h");
+  const backwards = page.getByRole("button", { name: "Play backwards" });
+  await backwards.click();
+  await expect(button(page, "Pause")).toBeFocused();
+  await expect.poll(() => shownDate(page)).toBe(small.start);
+  await expect(backwards).toBeVisible();
+});
+
+test("steps between commits", async ({ page }) => {
+  const [first, second] = typical.events;
+  await button(page, "Next commit").click();
+  expect(await shownDate(page)).toBe(first?.time);
+  await button(page, "Next commit").click();
+  expect(await shownDate(page)).toBe(second?.time);
+  await button(page, "Previous commit").click();
+  expect(await shownDate(page)).toBe(first?.time);
+  await expect(button(page, "Previous commit")).toBeDisabled();
+});
+
+test("changing speed or skipping keeps the date, and the picture", async ({ page }) => {
+  await page.goto("/?date=2026-08-12T10:11:12.345Z");
+  const before = await shownDate(page);
+  const camera = await galaxyPicture(page);
+  for (const speed of ["1 hour", "1 day", "1 week"]) {
+    await page.getByLabel("Speed").selectOption({ label: `${speed} per second` });
+    expect(await shownDate(page)).toBe(before);
+  }
+  await page.getByLabel("Skip quiet periods").uncheck();
+  expect(await shownDate(page)).toBe(before);
+  expect((await galaxyPicture(page)).equals(camera)).toBe(true);
+});
+
+test("a sign shows while a quiet period is being skipped", async ({ page }) => {
+  // The small dataset opens with nine quiet hours.
+  await page.goto("/?dataset=small&speed=1h");
+  const sign = page.getByText("Skipping a quiet period");
+  await expect(sign).toBeHidden();
+  await button(page, "Play").click();
+  await expect(sign).toBeVisible();
+  await button(page, "Pause").click();
+  await expect(sign).toBeHidden();
+
+  // An hour and a half with commits less than two hours apart.
+  await page.goto("/?dataset=small&speed=1h&date=2026-03-02T09:12");
+  await button(page, "Play").click();
+  await expect.poll(() => shownDate(page)).toBeGreaterThan(small.start + 9.3 * HOUR);
+  await expect(sign).toBeHidden();
+});
+
+test("a copied address opens the same moment and view", async ({ page, context }) => {
+  await page.getByLabel("Speed").selectOption({ label: "1 day per second" });
+  await page.getByLabel("Skip quiet periods").uncheck();
+  const { x, y } = onScreen(page, "lantern/api");
+  await settledPicture(page);
+  await page.mouse.click(x, y);
+  await button(page, "Play").click();
+  await page.waitForTimeout(700);
+  await button(page, "Pause").click();
+  const date = await shownDate(page);
+  await expect.poll(() => new URL(page.url()).searchParams.get("date")).toBe(
+    new Date(date).toISOString(),
+  );
+
+  const copy = await context.newPage();
+  await copy.goto(page.url());
+  expect(await shownDate(copy)).toBe(date);
+  await expect(copy.getByLabel("Speed")).toHaveValue(String(DAY));
+  await expect(copy.getByLabel("Skip quiet periods")).not.toBeChecked();
+  await expect(copy.getByText("Looking at lantern/api")).toBeVisible();
+});
+
+test("the address is exact when the page loses focus during playback", async ({ page }) => {
+  await button(page, "Play").click();
+  await page.waitForTimeout(800);
+  const [shown, address] = await page.evaluate(() => {
+    window.dispatchEvent(new Event("blur"));
+    const time = document.querySelector("time")?.dateTime;
+    return [time, new URL(window.location.href).searchParams.get("date")];
+  });
+  expect(address).toBe(shown);
+});
+
+test("going back returns to where a dataset was left", async ({ page }) => {
+  await button(page, "Next commit").click();
+  const left = await shownDate(page);
+  await page.getByLabel("Dataset").selectOption("small");
+  await expect.poll(() => shownDate(page)).toBe(small.start);
+  await page.goBack();
+  await expect.poll(() => shownDate(page)).toBe(left);
+  await expect(page.getByLabel("Dataset")).toHaveValue("typical");
+  await page.goForward();
+  await expect.poll(() => shownDate(page)).toBe(small.start);
 });
 
 test("dragging the slider goes to a date and changes the planets", async ({ page }) => {

@@ -31,12 +31,7 @@ const indexes = new WeakMap<History, Index>();
  * they are the same whichever direction a date is reached from.
  */
 export function factsAt(history: History, date: number): Facts {
-  let index = indexes.get(history);
-  if (!index) {
-    index = buildIndex(history);
-    indexes.set(history, index);
-  }
-
+  const index = indexOf(history);
   const time = Math.min(Math.max(date, history.start), history.end);
   const trueSizes = new Map<string, number>();
   for (const repo of index.repos) {
@@ -48,6 +43,28 @@ export function factsAt(history: History, date: number): Facts {
     trueSizes,
     pastCommits: index.commits.slice(0, countUpTo(index.commitTimes, time)),
   };
+}
+
+/** When the next commit after a date lands. Commits at one moment share a date. */
+export function commitDateAfter(history: History, date: number): number | undefined {
+  const { commitTimes } = indexOf(history);
+  return commitTimes[countUpTo(commitTimes, date)];
+}
+
+/** When the last commit before a date landed. */
+export function commitDateBefore(history: History, date: number): number | undefined {
+  const { commitTimes } = indexOf(history);
+  // Dates are whole milliseconds.
+  return commitTimes[countUpTo(commitTimes, date - 1) - 1];
+}
+
+function indexOf(history: History) {
+  let index = indexes.get(history);
+  if (!index) {
+    index = buildIndex(history);
+    indexes.set(history, index);
+  }
+  return index;
 }
 
 function buildIndex(history: History): Index {

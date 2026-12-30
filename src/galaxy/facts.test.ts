@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { Change, History } from "../history/types";
-import { factsAt } from "./facts";
+import { commitDateAfter, commitDateBefore, factsAt } from "./facts";
 
 function commit(id: string, time: number, repoId: string, ...changes: [number, number][]) {
   return {
@@ -97,4 +97,26 @@ test("changing the returned facts doesn't affect later calls", () => {
   factsAt(history, 9000).trueSizes.clear();
   expect(commitsAt(9000)).toHaveLength(6);
   expect(sizesAt(9000)).toEqual({ old: 5, new: 42, quiet: 7 });
+});
+
+describe("the nearest commit dates", () => {
+  test("are strictly after or before a date", () => {
+    expect(commitDateAfter(history, 1000)).toBe(2000);
+    expect(commitDateAfter(history, 2000)).toBe(3000);
+    expect(commitDateAfter(history, 2001)).toBe(3000);
+    expect(commitDateBefore(history, 3000)).toBe(2000);
+    expect(commitDateBefore(history, 3001)).toBe(3000);
+  });
+
+  test("treat commits at the same moment as one", () => {
+    expect(commitDateAfter(history, 5000)).toBe(6000);
+    expect(commitDateAfter(history, 6000)).toBe(7000);
+    expect(commitDateBefore(history, 7000)).toBe(6000);
+    expect(commitDateBefore(history, 6000)).toBe(5000);
+  });
+
+  test("don't exist past the first and last commits", () => {
+    expect(commitDateBefore(history, 2000)).toBeUndefined();
+    expect(commitDateAfter(history, 7000)).toBeUndefined();
+  });
 });
