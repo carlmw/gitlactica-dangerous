@@ -1,39 +1,49 @@
 import { Canvas, useFrame } from "@react-three/fiber";
 import { useRef, useState } from "react";
 import type { Player } from "../player";
+import type { Quality } from "../quality";
 import { settings } from "../settings";
 import { Beams } from "./Beams";
 import { type CameraGoal, CameraRig } from "./CameraRig";
 import { Labels } from "./Labels";
+import { createRenderer } from "./look/renderer";
+import { Picture } from "./Picture";
 import { createPlanetRadii } from "./planetRadii";
 import { Planets } from "./Planets";
 import type { ShipPose } from "./shipPoses";
 import { Ships } from "./Ships";
 import { ShipTargets } from "./ShipTargets";
+import { Sky } from "./Sky";
 
-const camera = { fov: settings.camera.fieldOfView, near: 0.1, far: 5000 };
+const camera = { fov: settings.camera.fieldOfView, near: 0.5, far: 5000 };
 
 type Props = {
   player: Player;
   goal: CameraGoal;
+  quality: Quality;
+  /** Called when frames take too long. */
+  onSlow: () => void;
   onSelect: (repoId: string) => void;
   onFollow: (personId: string) => void;
 };
 
-export function Scene({ player, goal, onSelect, onFollow }: Props) {
+export function Scene({ player, goal, quality, onSlow, onSelect, onFollow }: Props) {
   const posesRef = useRef(new Map<string, ShipPose>());
   const [radii] = useState(createPlanetRadii);
   return (
-    <Canvas camera={camera}>
-      <ambientLight intensity={0.5} />
-      <directionalLight position={[2, 3, 1]} intensity={2.5} />
+    <Canvas
+      camera={camera}
+      gl={({ canvas }) => createRenderer(canvas as HTMLCanvasElement)}
+      dpr={[1, settings.quality[quality].pixelRatio]}
+    >
       {/* First, so that everything after it draws the same moment. */}
       <Clock player={player} />
-      <Planets player={player} radii={radii} onSelect={onSelect} />
-      <Ships player={player} posesRef={posesRef} />
+      <Planets player={player} radii={radii} quality={quality} onSelect={onSelect} />
+      <Ships player={player} posesRef={posesRef} radii={radii} />
       <Beams player={player} posesRef={posesRef} radii={radii} />
       <ShipTargets player={player} posesRef={posesRef} radii={radii} onFollow={onFollow} />
       <CameraRig player={player} posesRef={posesRef} goal={goal} />
+      <Sky quality={quality} />
       {/* After the camera has moved, so that labels stay in place. */}
       <Labels
         player={player}
@@ -42,6 +52,7 @@ export function Scene({ player, goal, onSelect, onFollow }: Props) {
         repoId={goal.kind === "planet" ? goal.repoId : null}
         personId={goal.kind === "ship" ? goal.personId : null}
       />
+      <Picture player={player} radii={radii} quality={quality} onSlow={onSlow} />
     </Canvas>
   );
 }

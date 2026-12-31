@@ -5,6 +5,9 @@ import { GalaxyView } from "./GalaxyView";
 import { type DatasetId, datasets as builtIn, loadDataset } from "./history/datasets";
 import { DataError } from "./hud/DataError";
 import { DatasetPicker } from "./hud/DatasetPicker";
+import { FrameRate } from "./hud/FrameRate";
+import { QualityPicker } from "./hud/QualityPicker";
+import { useQuality } from "./useQuality";
 
 type Props = {
   datasets?: typeof builtIn;
@@ -24,6 +27,8 @@ export function App({ datasets = builtIn, search = "" }: Props) {
       push: (address) => window.history.pushState(null, "", address),
     }),
   );
+  const { choice, automatic, quality, choose, reportSlow } = useQuality();
+  const [isMeasured] = useState(() => new URLSearchParams(search).has("measure"));
   const { datasetId } = opening;
   const loaded = useMemo(() => loadDataset(datasetId, datasets), [datasetId, datasets]);
 
@@ -58,11 +63,17 @@ export function App({ datasets = builtIn, search = "" }: Props) {
           history={loaded.history}
           opening={opening}
           addressBar={addressBar}
+          quality={quality}
+          onSlow={reportSlow}
         />
       ) : (
         <DataError errors={loaded.errors} />
       )}
-      <DatasetPicker datasets={datasets} selected={datasetId} onSelect={selectDataset} />
+      <div className="options">
+        <QualityPicker choice={choice} automatic={automatic} onChoose={choose} />
+        <DatasetPicker datasets={datasets} selected={datasetId} onSelect={selectDataset} />
+      </div>
+      {isMeasured && <FrameRate />}
     </>
   );
 }

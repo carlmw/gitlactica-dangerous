@@ -2,6 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { buildSchedule, dateAt } from "../src/galaxy/schedule";
 import { datasets } from "../src/history/datasets";
 import { HOUR } from "../src/settings";
+import { waitUntilDrawn } from "./drawn";
 
 const small = datasets.small.create();
 const schedule = buildSchedule(small, { speed: HOUR, skipsQuiet: false });
@@ -12,7 +13,7 @@ async function openDuring(page: Page, message: string, seconds: number) {
   if (!action) throw new Error(`No commit called ${message}`);
   const date = new Date(dateAt(schedule, action.actsAt + seconds)).toISOString();
   await page.goto(`/?dataset=small&speed=1h&skip=off&planet=${action.commit.repoId}&date=${date}`);
-  await expect(page.locator("canvas")).toBeVisible();
+  await waitUntilDrawn(page);
 }
 
 /** The part above the controls, once it has stopped changing. */

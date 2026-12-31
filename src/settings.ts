@@ -45,6 +45,47 @@ export const settings = {
     minLines: 10,
     /** Repos this size or larger are drawn at the maximum radius. */
     maxLines: 1_000_000,
+    /** How far clouds drift in a second of playback, as a share of the planet's radius. */
+    cloudSpeed: 0.01,
+  },
+  star: {
+    radius: 2.6,
+    colour: "#ffedd1",
+    /** How bright its surface is. More than 1 glows. */
+    glow: 8,
+    /** How strongly it lights planets and ships. */
+    light: 4.5,
+    /** Lights the sides that face away, just enough to make them out. */
+    fill: 0.9,
+    fillColour: "#8fa8e0",
+    /** The soft light around it: how many times wider than it, and how bright. */
+    coronaSize: 7,
+    corona: 0.4,
+    /** How bright the lens flare is. */
+    flare: 0.09,
+    /** How far past the edge of the screen it fades out, as a share of half the screen. */
+    flareFade: 0.15,
+  },
+  glow: {
+    /** Bright things glow on high quality: how much, how widely, and from what brightness. */
+    strength: 0.5,
+    spread: 0.5,
+    threshold: 1,
+  },
+  quality: {
+    /**
+     * Automatic quality goes from high to low after a stretch this long, in
+     * seconds, that averages fewer frames a second than this. It ignores the
+     * first few seconds, while shaders are still being prepared.
+     */
+    fewestFrames: 28,
+    stretchSeconds: 3,
+    ignoredSeconds: 4,
+    /** How long the frame rate is measured for, with "measure" in the address. */
+    measureSeconds: 30,
+    /** The most pixels drawn for each one on the page, in each direction. */
+    high: { pixelRatio: 2 },
+    low: { pixelRatio: 1 },
   },
   ships: {
     /** The three parts of a trip. */

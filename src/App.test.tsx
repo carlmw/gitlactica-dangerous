@@ -81,3 +81,15 @@ test("a long list of problems is cut short", () => {
   expect(html.match(/<li>/g)).toHaveLength(11);
   expect(html.replaceAll("<!-- -->", "")).toContain("And 1490 more.");
 });
+
+test("quality is automatic to begin with, and says which level that means", () => {
+  const html = renderToString(<App />);
+  expect(html).toMatch(/<select aria-label="Quality"/);
+  expect(html).toContain('<option value="automatic" selected="">Automatic quality (high)</option>');
+  expect(html).toContain('<option value="low">Low quality</option>');
+});
+
+test("the frame rate can be measured, but only when the address asks for it", () => {
+  expect(renderToString(<App />)).not.toContain("Measure frame rate");
+  expect(renderToString(<App search="?dataset=stress&measure" />)).toContain("Measure frame rate");
+});

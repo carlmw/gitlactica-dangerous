@@ -1,10 +1,12 @@
 import { useFrame } from "@react-three/fiber";
 import { type RefObject, useMemo, useRef } from "react";
-import { BoxGeometry, ConeGeometry, type InstancedMesh, Matrix4, Vector3 } from "three";
+import { BoxGeometry, Color, ConeGeometry, type InstancedMesh, Matrix4, Vector3 } from "three";
 import type { Person } from "../history/types";
 import type { Player } from "../player";
 import { settings } from "../settings";
+import type { PlanetRadii } from "./planetRadii";
 import { createShipPoses, type ShipPose, stretchOf } from "./shipPoses";
+import { starlightAt } from "./starlight";
 
 const HIDDEN = new Matrix4().makeScale(0, 0, 0);
 const { length } = settings.ships;
@@ -15,10 +17,12 @@ type Props = {
   player: Player;
   /** Set each frame to where the ships are drawn, for whatever is drawn after them. */
   posesRef: RefObject<Map<string, ShipPose>>;
+  /** How large planets are drawn, because ships go dark in their shadows. */
+  radii: PlanetRadii;
 };
 
 /** Simple shapes for now, with one draw call for people and one for bots. */
-export function Ships({ player, posesRef }: Props) {
+export function Ships({ player, posesRef, radii }: Props) {
   const { people } = player.history;
   const { positions } = player.getSchedule();
   /** Each person keeps the same place in the mesh for their kind. */
@@ -39,15 +43,21 @@ export function Ships({ player, posesRef }: Props) {
   const update = useMemo(() => createShipPoses(positions), [positions]);
   const matrix = useMemo(() => new Matrix4(), []);
   const scale = useMemo(() => new Vector3(), []);
+  const lit = useMemo(() => new Color(), []);
 
   // This also runs while paused, because ships still move when a setting changes.
   useFrame((_state, seconds) => {
-    const { ships } = player.getGalaxy();
+    const { ships, planets } = player.getGalaxy();
+    const drawnPlanets = radii.drawn(planets);
     const poses = update(ships, player.getSchedule(), seconds);
     posesRef.current = poses;
     for (const mesh of Object.values(meshes.current)) {
       if (!mesh) continue;
-      for (let index = 0; index < mesh.count; index++) mesh.setMatrixAt(index, HIDDEN);
+      for (let index = 0; index < mesh.count; index++) {
+        mesh.setMatrixAt(index, HIDDEN);
+        // The shader is built once, so colours have to exist from the start.
+        mesh.setColorAt(index, lit.setScalar(1));
+      }
       mesh.instanceMatrix.needsUpdate = true;
     }
     for (const ship of ships) {
@@ -57,6 +67,10 @@ export function Ships({ player, posesRef }: Props) {
       if (!mesh || !pose) continue;
       scale.set(1, 1, stretchOf(ship));
       mesh.setMatrixAt(place.index, matrix.compose(pose.position, pose.quaternion, scale));
+      mesh.setColorAt(place.index, lit.setScalar(starlightAt(pose.position.toArray(), drawnPlanets)));
+    }
+    for (const mesh of Object.values(meshes.current)) {
+      if (mesh?.instanceColor) mesh.instanceColor.needsUpdate = true;
     }
   });
 
