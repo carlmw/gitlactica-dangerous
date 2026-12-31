@@ -13,7 +13,7 @@ import {
   setHeld,
   step,
 } from "./playback";
-import { buildSchedule, dateAt, type Schedule } from "./schedule";
+import { buildSchedule, dateAt, type Schedule, screenTimeAt, waitingAt } from "./schedule";
 import { createTimeMap } from "./timeMap";
 
 const history = datasets.small.create();
@@ -43,18 +43,82 @@ test("playback pauses at the end", () => {
   expect(dateAt(schedule, end.screenTime)).toBe(history.end);
 });
 
-test("ships finish their queues after the date reaches the end", () => {
-  const end = seek(playing, schedule, history.end);
-  expect(end.screenTime).toBeLessThan(schedule.duration);
-  const later = advance(end, schedule, 1);
-  expect(later.isPlaying).toBe(true);
-  expect(dateAt(schedule, later.screenTime)).toBe(history.end);
+describe("while ships finish after the date has reached the end", () => {
+  const endsAt = screenTimeAt(schedule, history.end);
+  const during = advance(playing, schedule, endsAt + 1);
+  const other = buildSchedule(history, { speed: HOUR, skipsQuiet: true });
+  const shareOf = ({ screenTime }: Playback, of: Schedule) => {
+    const from = screenTimeAt(of, history.end);
+    return (screenTime - from) / (of.duration - from);
+  };
+
+  test("playback goes on", () => {
+    expect(during).toMatchObject({ isPlaying: true, screenTime: endsAt + 1 });
+    expect(dateAt(schedule, during.screenTime)).toBe(history.end);
+    expect(waitingAt(schedule, during.screenTime).size).toBe(1);
+  });
+
+  test("going to the end goes to where it stops, with nothing waiting", () => {
+    for (const from of [atStart, during]) {
+      const { screenTime } = seek(from, schedule, history.end);
+      expect(screenTime).toBe(schedule.duration);
+      expect(waitingAt(schedule, screenTime).size).toBe(0);
+    }
+  });
+
+  test("changing the schedule carries on from the same share of it", () => {
+    const share = shareOf(during, schedule);
+    expect(share).toBeGreaterThan(0.1);
+    expect(share).toBeLessThan(0.9);
+    const changed = changeSchedule(during, schedule, other);
+    expect(shareOf(changed, other)).toBeCloseTo(share);
+    expect(changeSchedule(changed, other, schedule).screenTime).toBeCloseTo(during.screenTime);
+  });
+
+  test("a schedule in which nobody has anything left to finish is finished", () => {
+    const quiet = buildSchedule({ ...history, events: history.events.slice(0, 5) }, schedule.settings);
+    expect(screenTimeAt(quiet, history.end)).toBe(quiet.duration);
+    expect(changeSchedule(during, schedule, quiet).screenTime).toBe(quiet.duration);
+  });
+
+  test("playing backwards from the end goes through it in reverse", () => {
+    const backwards = play(seek(atStart, schedule, history.end), schedule, "backwards");
+    const later = advance(backwards, schedule, 1);
+    expect(later.screenTime).toBe(schedule.duration - 1);
+    expect(dateAt(schedule, later.screenTime)).toBe(history.end);
+    expect(waitingAt(schedule, endsAt).size).toBe(1);
+  });
+
+  test("a finished schedule is still finished after changing to another", () => {
+    const end = advance(playing, schedule, 1000);
+    expect(changeSchedule(end, schedule, other).screenTime).toBe(other.duration);
+  });
 });
 
-test("a finished schedule is still finished after changing to another", () => {
-  const other = buildSchedule(history, { speed: HOUR, skipsQuiet: true });
-  const end = advance(playing, schedule, 1000);
-  expect(changeSchedule(end, schedule, other).screenTime).toBe(other.duration);
+describe("a last commit that lands at the very end", () => {
+  const events = [...history.events.slice(0, -1), { ...history.events.at(-1)!, time: history.end }];
+  const late = buildSchedule({ ...history, events }, { speed: 6 * HOUR, skipsQuiet: false });
+  const finished = seek(atStart, late, history.end);
+  const landing = step(seek(atStart, late, history.end - 1), late, "forwards");
+  const last = events.at(-1)!.id;
+
+  test("is shown landing when stepped to, and acted out by playing on", () => {
+    expect(waitingAt(late, landing.screenTime)).toEqual(new Set([last]));
+    expect(late.duration - landing.screenTime).toBeCloseTo(5);
+    expect(play(landing, late).screenTime).toBe(landing.screenTime);
+    expect(step(landing, late, "forwards")).toBe(landing);
+  });
+
+  test("is the first step back once it is over", () => {
+    expect(waitingAt(late, finished.screenTime).size).toBe(0);
+    expect(step(finished, late, "backwards").screenTime).toBe(landing.screenTime);
+    expect(dateAt(late, step(landing, late, "backwards").screenTime)).toBe(events.at(-2)!.time);
+  });
+
+  test("is still landing after the schedule changes", () => {
+    const other = buildSchedule(late.history, { speed: DAY, skipsQuiet: true });
+    expect(waitingAt(other, changeSchedule(landing, late, other).screenTime)).toContain(last);
+  });
 });
 
 test("pressing play at the end starts again from the beginning", () => {

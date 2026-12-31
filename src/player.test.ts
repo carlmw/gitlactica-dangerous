@@ -90,13 +90,24 @@ test("the galaxy is worked out once for each moment and schedule", () => {
 });
 
 test("playback goes on until every ship has finished", () => {
-  const player = createPlayer(history, opening, history.end);
+  const player = createPlayer(history, opening, history.events.at(-1)!.time);
   player.play();
-  player.advance(0.5);
+  while (player.getDate() < history.end) player.advance(0.1);
   expect(player.getDate()).toBe(history.end);
   expect(player.getPlayback().isPlaying).toBe(true);
   expect(player.getGalaxy().ships.some(({ phase, visit }) => phase !== "orbit" || visit)).toBe(true);
   player.advance(100);
   expect(player.getPlayback().isPlaying).toBe(false);
   expect(player.getGalaxy().ships.every(({ phase, visit }) => phase === "orbit" && !visit)).toBe(true);
+});
+
+test("an address copied while ships finish, or at the end, opens finished", () => {
+  const player = createPlayer(history, opening, history.events.at(-1)!.time);
+  player.play();
+  while (player.getDate() < history.end) player.advance(0.1);
+  expect(player.getPlayback().isPlaying).toBe(true);
+  const copy = createPlayer(history, opening, player.getDate());
+  player.advance(100);
+  expect(copy.getPlayback().screenTime).toBe(player.getPlayback().screenTime);
+  expect(copy.getGalaxy()).toEqual(player.getGalaxy());
 });

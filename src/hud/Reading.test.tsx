@@ -40,11 +40,7 @@ test("the list says who did what, where, when and how much, and what is waiting"
 });
 
 test("commits are marked as waiting only until they are acted out", () => {
-  const history = createSmall();
-  const player = createPlayer(history, { speed: 6 * HOUR, skipsQuiet: true }, history.end);
-  player.play();
-  for (let i = 0; i < 1000; i++) player.advance(0.1);
-  const words = wordsOf(renderToString(<Reading player={player} repoId={null} personId={null} />));
+  const words = wordsOf(read({ at: createSmall().end }));
   expect(words).toContain("Prepare the first release");
   expect(words).not.toContain("aiting for a ship");
 });

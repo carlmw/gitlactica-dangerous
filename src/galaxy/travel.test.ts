@@ -28,9 +28,13 @@ function datesToCheck({ start, end, events }: History) {
     .sort((a, b) => a - b);
 }
 
+/** The end is reached when playback stops there, and any other date when it first shows. */
+const reaches = (schedule: Schedule, date: number) =>
+  date === schedule.history.end ? schedule.duration : screenTimeAt(schedule, date);
+
 /**
  * Plays through in uneven frames, and gives the screen time and the galaxy as it
- * reaches each date.
+ * reaches each date. It never uses `seek`, which is what this is compared with.
  */
 function playThrough(schedule: Schedule, dates: number[], direction: Direction) {
   const galaxies = new Map<number, { screenTime: number; galaxy: Galaxy }>();
@@ -38,7 +42,7 @@ function playThrough(schedule: Schedule, dates: number[], direction: Direction) 
   let playback = play(atStart, schedule, direction);
   let frame = 0;
   for (const date of back ? dates.toReversed() : dates) {
-    const target = seek(playback, schedule, date).screenTime;
+    const target = reaches(schedule, date);
     for (;;) {
       const left = Math.abs(target - playback.screenTime);
       if (left < 1e-9) break;
@@ -49,8 +53,7 @@ function playThrough(schedule: Schedule, dates: number[], direction: Direction) 
     }
     galaxies.set(date, { screenTime: playback.screenTime, galaxy: galaxyAt(schedule, playback.screenTime) });
   }
-  // Going forwards, ships may still have their queues to finish.
-  expect(advance(playback, schedule, schedule.duration).isPlaying).toBe(false);
+  expect(playback).toMatchObject({ isPlaying: false, screenTime: back ? 0 : schedule.duration });
   return galaxies;
 }
 
@@ -83,7 +86,7 @@ describe.each(cases)("$id at $speedId per second, skipping: $skipsQuiet", ({ id,
       for (const { screenTime, galaxy } of [forwards.get(date)!, backwards.get(date)!]) {
         // Adding up frames is out by less than a millionth of a second, and at the
         // very same screen time a schedule built afresh gives the very same galaxy.
-        expect(Math.abs(screenTime - screenTimeAt(schedule, date))).toBeLessThan(1e-6);
+        expect(Math.abs(screenTime - reaches(schedule, date))).toBeLessThan(1e-6);
         expect(galaxy).toEqual(galaxyAt(fresh, screenTime));
         expect(galaxy.planets.map((planet) => ({ ...planet, radius: 0 }))).toEqual(
           jumped.planets.map((planet) => ({ ...planet, radius: 0 })),
@@ -91,10 +94,14 @@ describe.each(cases)("$id at $speedId per second, skipping: $skipsQuiet", ({ id,
         galaxy.planets.forEach(({ radius }, i) => {
           expect(Math.abs(radius - jumped.planets[i]!.radius)).toBeLessThan(0.001);
         });
-        expect(galaxy.ships.map(({ person }) => person.id)).toEqual(jumped.ships.map(({ person }) => person.id));
-        galaxy.ships.forEach(({ position }, i) => {
-          const other = jumped.ships[i]!.position;
-          expect(Math.hypot(...position.map((value, axis) => value - other[axis]!))).toBeLessThan(0.001);
+        const doing = ({ ships }: Galaxy) =>
+          ships.map(({ person, phase, repoId, visit }) => [person.id, phase, repoId, visit?.actions[0]?.commit.id]);
+        expect(doing(galaxy)).toEqual(doing(jumped));
+        galaxy.ships.forEach((ship, i) => {
+          for (const part of ["position", "direction", "up"] as const) {
+            const other = jumped.ships[i]![part];
+            expect(Math.hypot(...ship[part].map((value, axis) => value - other[axis]!))).toBeLessThan(0.001);
+          }
         });
       }
     }
@@ -131,7 +138,10 @@ describe.each(cases)("$id at $speedId per second, skipping: $skipsQuiet", ({ id,
   test("changing to any other speed or skipping keeps the date and the facts", () => {
     const others = cases.filter((other) => other.id === id);
     for (let i = 0; i <= 20; i++) {
-      const before = { ...atStart, screenTime: ((i * 0.618) % 1) * schedule.duration };
+      // The last few are while ships finish, if there is such a time.
+      const stops = screenTimeAt(schedule, history.end);
+      const [from, to] = i > 16 ? [stops, schedule.duration] : [0, schedule.duration];
+      const before = { ...atStart, screenTime: from + ((i * 0.618) % 1) * (to - from) };
       const date = dateAt(schedule, before.screenTime);
       const facts = factsAt(history, date);
       const other = buildSchedule(history, others[i % others.length]!);

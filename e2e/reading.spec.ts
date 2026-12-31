@@ -19,6 +19,8 @@ test("the list follows the date and marks what is waiting", async ({ page }) => 
   await page.getByRole("slider", { name: "Date" }).press("End");
   await expect(rows(page)).toHaveCount(Math.min(settings.reading.listCommits, events.length));
   await expect(rows(page).first()).toContainText("Prepare the first release");
+  // Going to the end is the same as having played to it.
+  await expect(list(page).getByText("Waiting for a ship")).toHaveCount(0);
   await page.getByRole("slider", { name: "Date" }).press("Home");
   await expect(rows(page)).toHaveCount(0);
 });

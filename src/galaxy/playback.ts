@@ -38,31 +38,46 @@ export function pause(playback: Playback): Playback {
   return { ...playback, isPlaying: false };
 }
 
+/**
+ * Many moments share the last date, because it stops there while ships finish.
+ * Going to it means the last of them, so that it looks the same as after playing
+ * right through.
+ */
 export function seek(playback: Playback, schedule: Schedule, date: number): Playback {
-  return { ...playback, screenTime: screenTimeAt(schedule, date) };
+  const isEnd = date >= schedule.history.end;
+  return { ...playback, screenTime: isEnd ? schedule.duration : screenTimeAt(schedule, date) };
 }
 
 /** The date of the next commit that way, if there is one. */
 export function stepDate({ screenTime }: Playback, schedule: Schedule, direction: Direction) {
+  const { history } = schedule;
   const date = dateAt(schedule, screenTime);
-  return direction === "forwards"
-    ? commitDateAfter(schedule.history, date)
-    : commitDateBefore(schedule.history, date);
-}
-
-/** Pauses at the next commit that way. Commits at the same moment are one step. */
-export function step(playback: Playback, schedule: Schedule, direction: Direction): Playback {
-  const date = stepDate(playback, schedule, direction);
-  return date === undefined ? playback : pause(seek(playback, schedule, date));
+  if (direction === "forwards") return commitDateAfter(history, date);
+  // While ships finish, a commit that landed on the last date is already behind.
+  const isFinishing = screenTime > screenTimeAt(schedule, history.end);
+  return commitDateBefore(history, isFinishing ? date + 1 : date);
 }
 
 /**
- * Keeps the date when the schedule is replaced by another for the same history. If
- * playback had finished it stays finished, although the date got there earlier.
+ * Pauses as the next commit that way lands, even if that is on the last date.
+ * Commits at the same moment are one step.
+ */
+export function step(playback: Playback, schedule: Schedule, direction: Direction): Playback {
+  const date = stepDate(playback, schedule, direction);
+  return date === undefined ? playback : pause({ ...playback, screenTime: screenTimeAt(schedule, date) });
+}
+
+/**
+ * Keeps the date when the schedule is replaced by another for the same history.
+ * While ships finish on the last date, it keeps how far through that is instead.
  */
 export function changeSchedule(playback: Playback, from: Schedule, to: Schedule): Playback {
-  if (playback.screenTime >= from.duration) return { ...playback, screenTime: to.duration };
-  return seek(playback, to, dateAt(from, playback.screenTime));
+  const { screenTime } = playback;
+  if (screenTime >= from.duration) return { ...playback, screenTime: to.duration };
+  const [fromEnd, toEnd] = [from, to].map((each) => screenTimeAt(each, each.history.end)) as [number, number];
+  if (screenTime < fromEnd) return { ...playback, screenTime: screenTimeAt(to, dateAt(from, screenTime)) };
+  const share = (screenTime - fromEnd) / (from.duration - fromEnd);
+  return { ...playback, screenTime: toEnd + share * (to.duration - toEnd) };
 }
 
 export function setHeld(playback: Playback, isHeld: boolean): Playback {
