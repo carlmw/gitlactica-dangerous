@@ -2,14 +2,20 @@ import { Canvas, useFrame } from "@react-three/fiber";
 import type { Player } from "../player";
 import { settings } from "../settings";
 import { type CameraGoal, CameraRig } from "./CameraRig";
+import { Labels } from "./Labels";
 import { Planets } from "./Planets";
 import { Ships } from "./Ships";
 
 const camera = { fov: settings.camera.fieldOfView, near: 0.1, far: 5000 };
 
-type Props = { player: Player; goal: CameraGoal; onSelect: (repoId: string) => void };
+type Props = {
+  player: Player;
+  goal: CameraGoal;
+  followedPersonId: string | null;
+  onSelect: (repoId: string) => void;
+};
 
-export function Scene({ player, goal, onSelect }: Props) {
+export function Scene({ player, goal, followedPersonId, onSelect }: Props) {
   return (
     <Canvas camera={camera}>
       <ambientLight intensity={0.5} />
@@ -19,6 +25,8 @@ export function Scene({ player, goal, onSelect }: Props) {
       <Planets player={player} onSelect={onSelect} />
       <Ships player={player} />
       <CameraRig positions={player.getSchedule().positions} goal={goal} />
+      {/* After the camera has moved, so that labels stay in place. */}
+      <Labels player={player} repoId={goal.repoId} personId={followedPersonId} />
     </Canvas>
   );
 }

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { Address } from "./address";
 import type { AddressBar } from "./addressBar";
 import type { History } from "./history/types";
+import { Reading } from "./hud/Reading";
 import { Timeline } from "./hud/Timeline";
 import { createPlayer } from "./player";
 import type { CameraGoal } from "./scene/CameraRig";
@@ -24,6 +25,8 @@ export function GalaxyView({ history, opening, addressBar }: Props) {
   const [goal, setGoal] = useState<CameraGoal>({ repoId: opening.planetId });
   const focused = history.repos.find((repo) => repo.id === goal.repoId);
   const planetId = focused?.id ?? null;
+  // MERGE (issue 8): make this the id of the person whose ship is followed.
+  const followedPersonId: string | null = null;
 
   useEffect(() => {
     addressBar.follow(() => {
@@ -39,13 +42,19 @@ export function GalaxyView({ history, opening, addressBar }: Props) {
 
   return (
     <>
-      <Scene player={player} goal={goal} onSelect={(repoId) => setGoal({ repoId })} />
+      <Scene
+        player={player}
+        goal={goal}
+        followedPersonId={followedPersonId}
+        onSelect={(repoId) => setGoal({ repoId })}
+      />
       <div className="focus">
         <button type="button" onClick={() => setGoal({ repoId: null })}>
           Overview
         </button>
         <output>{focused ? `Looking at ${focused.name}` : ""}</output>
       </div>
+      <Reading player={player} repoId={planetId} personId={followedPersonId} />
       <Timeline player={player} />
     </>
   );
