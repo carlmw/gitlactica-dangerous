@@ -178,7 +178,8 @@ Made by Carl on 30 December 2026.
 | Who is it for? | **Anyone on GitHub** | A public site. From stage 2 it needs hosting, privacy rules, caching and a plan for very large accounts. |
 | Is merging real? | **Link to GitHub first, merge later as an opt-in** | The main GitHub App asks for read access only. Merging must not require viewers to grant write access. |
 | Where does it live? | **This repo** | The 2016 code is tagged, then removed. |
-| How does a busy day look? | **Many ships at once** | Events happen at their true time. Commits close together, by one person to one repo, become one visit. |
+| How does a busy day look? | **Many ships at once** | Activity doesn't need exact timing. Each ship works through its own queue at a relaxed, cinematic pace, and commits waiting for the same planet share a visit. |
+| Who do you follow? | **Your own ship, by default** | The camera stays with your ship while everyone else flies around it. |
 | What is the look? | **Cinematic realism** | More graphics work, and new models and textures with clear licences. |
 
 ## Open questions

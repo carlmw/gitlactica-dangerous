@@ -1,6 +1,6 @@
 # Stage 1 spec: a moving galaxy
 
-Status: draft for review, 30 December 2026. Background and decisions are in the [brief](../brief.md).
+Status: draft for review, updated 30 December 2026. Background and decisions are in the [brief](../brief.md), and terms are defined in the [glossary](../../CONTEXT.md).
 
 ## Goal
 
@@ -8,7 +8,7 @@ Watch a made-up galaxy of repos live through several months of commits, and move
 
 Stage 1 exists to answer three questions before any GitHub work starts:
 
-1. Can the galaxy be worked out from a list of events, so that time can run at any speed and in either direction?
+1. Can the galaxy be worked out from a list of events, so that you can move through time at any speed and in either direction?
 2. Do ships move smoothly and believably between planets? Every earlier version struggled with this.
 3. Can the new three.js renderer deliver the cinematic look at a good frame rate?
 
@@ -20,12 +20,13 @@ Stage 1 exists to answer three questions before any GitHub work starts:
 
 ## What you can do
 
-- Press play and watch ships travel between planets, firing and extracting code as commits land.
+- Press play and follow your own ship as it jumps between planets, sending and extracting code, with everyone else's ships at work around you.
 - Pause, rewind, change speed, or drag to any date.
 - Orbit, pan and zoom freely.
-- Click a planet or ship to focus on it, and follow a ship as it travels.
+- Click a planet to focus on it, or a ship to follow it instead of yours.
+- Step back to an overview of the whole galaxy.
 - See who a ship belongs to, what a planet is, and which commits just happened.
-- Copy the page address to share the same moment and focus.
+- Copy the page address to share the same moment and view.
 
 ## How it works
 
@@ -33,18 +34,42 @@ Stage 1 exists to answer three questions before any GitHub work starts:
 
 This is the most important rule in the design.
 
-- **Facts** depend only on the data and the date: which repos exist, how big they are, and which commits have happened.
-- **Choreography** is how the facts are acted out: where a ship is on its journey, or how far along a beam is. It also depends on playback speed. A two-second beam covers two days at one day per second, but two hours at one hour per second.
+- **Facts** depend only on the data and the date: which repos exist, their true size, and which commits have happened.
+- **Choreography** is how the facts are acted out: where a ship is, how far along a beam is, and a planet's drawn size. It follows the facts at a relaxed pace and may run a little behind them.
 
 ```
-factsAt(history, time)               -> repo sizes, past commits
-buildSchedule(history, speed)        -> planned journeys and beams
-galaxyAt(schedule, time)             -> everything the scene draws
+factsAt(history, date)              -> true sizes, past commits
+buildSchedule(history, settings)    -> how the date moves, and every ship's visits
+galaxyAt(schedule, screenTime)      -> the date, and everything the scene draws
 ```
 
-All three are pure: the same input always gives the same output. They don't use three.js, React, the clock or unseeded random numbers. The scene draws the result and never feeds anything back.
+The settings are the speed and whether quiet periods are skipped. All three functions are pure: the same input always gives the same output. They don't use three.js, React, the clock or unseeded random numbers. The scene draws the result and never feeds anything back.
 
-Changing speed builds a new schedule. Facts must not change when that happens, though a ship may be at a different point in its journey. The scene blends ships to their new positions over about half a second.
+The whole schedule is worked out in advance. That is what makes rewinding and jumping to a date possible, which the 2013 version's queue couldn't do.
+
+Changing the settings builds a new schedule and keeps the current date. Ships may be at a different point in their visits, so the scene blends them to their new positions over about half a second.
+
+### Pace
+
+Relaxed and cinematic matters more than exact timing. A ship doesn't need to be in place at the moment its commit lands.
+
+- **Each ship has its own queue.** When a commit lands, it joins the queue of its author's ship, which gets to it when it's ready.
+- **Waiting commits share a visit.** If the ship already has a visit to that planet waiting, the commit joins it.
+- **Nothing is rushed.** Every trip takes about 3 seconds of screen time and every visit at least 2, at any speed and for every ship.
+- **Ships stay close to the date.** If a ship would fall more than 20 seconds behind, the date slows until it won't. This should be rare.
+- **Quiet periods are squeezed.** When nobody commits for more than 2 hours, that stretch takes at most 3 seconds of screen time. This is on by default and can be turned off.
+- **At the end,** ships finish their queues before playback stops.
+
+A simulation of the typical dataset, with every trip and visit at full length, gave:
+
+| Speed | Running time | Typical delay | Commits per visit |
+|---|---|---|---|
+| 1 hour per second | 12 to 24 min | 2 to 3 sec | 1.5 |
+| **6 hours per second (default)** | **4 to 5 min** | **5 to 6 sec** | **3** |
+| 1 day per second | 1.5 min | 10 sec | 9 |
+| 1 week per second | 13 sec | 10 sec | 31 |
+
+The longer times are for a team spread across time zones, which has fewer quiet periods. No ship fell more than 20 seconds behind.
 
 ### Data
 
@@ -54,6 +79,7 @@ type History = {
   end: number;
   repos: Repo[];
   people: Person[];
+  viewerId: string | null;  // the person who is "you"
   events: GalaxyEvent[];    // ordered by time, then id
 };
 
@@ -89,8 +115,8 @@ Data is checked when loaded. Invalid data shows a clear error and not a broken s
 
 ### Planets
 
-- **Size** follows the repo's lines of code on a log scale, with a minimum and maximum radius. Lines never go below zero.
-- **Growth and shrinkage** ease in while the beam plays.
+- **True size** is the repo's lines of code. It follows the date, never goes below zero, and is what the details panel shows.
+- **Drawn size** follows the true size on a log scale, with a minimum and maximum radius. It catches up when a ship's beam plays.
 - **Position** comes from the repo's id and creation order. It is the same on every visit, planets never overlap, and adding a newer repo doesn't move the existing ones.
 - **Appearance** is generated from the repo's id, so each planet is distinct. The main language tints its surface and atmosphere.
 - A repo created during the timeline appears at its creation date.
@@ -98,11 +124,9 @@ Data is checked when loaded. Invalid data shows a clear error and not a broken s
 ### Ships
 
 - Each person has one ship. Bots have a visibly different one.
-- **Visits:** commits by one person to one repo, no more than 30 minutes apart, form one visit. A commit to another repo ends the visit.
-- **Arrival:** a ship is in orbit when its commit lands, except for the long-range shots described below. Travel happens in the gap beforehand, for up to 4 seconds of screen time.
-- **Short gaps:** the ship flies faster. If less than 0.5 seconds of screen time is available, it makes a hyperspace jump.
-- **Too many jumps:** a ship makes at most 2 jumps per second of screen time. Beyond that it stays where it is and fires a long-range beam at the other planet. This mostly matters at one week per second.
-- **Paths** leave one orbit and enter the next smoothly, avoid passing through planets, and have no sudden changes of position or direction except in a jump.
+- **Visits:** a ship visits a planet to act out one or more commits. If its next visit is to the same planet, it stays in orbit.
+- **Trips** are hyperspace jumps: the ship leaves orbit, jumps, and enters orbit at the next planet.
+- **Paths** leave and enter orbit smoothly and never visibly pass through a planet. A ship's position and direction change suddenly only during the jump itself.
 - **First appearance:** the ship arrives from outside the galaxy.
 - **Idle ships** stay in orbit, then leave after 14 days without a commit.
 - Several ships at one planet use separate orbits.
@@ -112,31 +136,37 @@ Data is checked when loaded. Invalid data shows a clear error and not a broken s
 - Added code goes from ship to planet. Removed code goes from planet to ship. A commit with both shows both.
 - Colour is the language, using GitHub's colours. A burst shows its three largest languages and groups the rest.
 - Width and particle count follow lines changed, on a log scale with a maximum.
-- A beam starts at the commit's time and lasts about 2 seconds of screen time. If the ship has to leave sooner, the beam finishes from where it was fired.
-- Commits in one visit that are less than 1 second apart on screen combine into one burst.
-- A commit changing more than 1,000 lines uses the **change bomb**, a distinct, larger effect with a fixed cost.
+- A beam plays once the ship is in orbit and lasts about 2 seconds of screen time. The ship stays until it finishes.
+- All the commits in a visit combine into one burst.
+- A single commit changing more than 1,000 lines uses the **change bomb**, a distinct, larger effect with a fixed cost. It is always shown separately, after the burst, which makes the visit longer. Smaller commits combined in a burst never trigger it, whatever their total.
 - Direction must be clear from movement as well as colour.
 
 ### Timeline
 
 - Play, pause, play backwards, drag to a date, and step to the next or previous commit.
-- Speeds: 1 hour, 6 hours, 1 day and 1 week per second. The default is 1 day.
+- Speeds: 1 hour, 6 hours, 1 day and 1 week per second. The default is 6 hours.
+- A switch to turn off skipping quiet periods.
+- The slider is laid out by date, not by screen time.
 - A small chart behind the slider shows how busy each period was.
 - Playback pauses at either end.
 
 ### Camera
 
 - Orbit, pan and zoom with mouse, trackpad or touch.
-- Clicking a planet or ship moves the camera to it. Following a ship keeps it in view through journeys and jumps.
-- Moving the camera by hand always takes over at once.
-- The camera runs on real time, so it still works when the timeline is paused.
+- It opens following the viewer's own ship. If the viewer has no commits in the period, it follows the person with the most.
+- Clicking another ship follows that one. It never switches ship by itself.
+- Following keeps the ship in view through its trips. It only affects the camera, never the timing.
+- Clicking a planet, or going back to the overview, stops following.
+- Moving the camera by hand takes over at once. The ship stays followed, and a button brings the camera back to it.
+- The camera runs independently of the timeline, so it still works when the timeline is paused.
 
 ### HUD
 
-- Current date, speed and timeline.
+- Current date, speed and timeline, with a sign when a quiet period is being skipped.
+- The followed ship, with a way to change or stop following.
 - Labels for nearby or focused planets and ships.
 - Details for the focused planet (name, language, lines, recent commits) or ship (name, current repo, recent commits).
-- A text list of recent commits, which also makes the activity available without the 3D view.
+- A text list of recent commits, which follows the date and marks those still waiting for a ship. It also makes the activity available without the 3D view.
 
 | Key | Action |
 |---|---|
@@ -144,16 +174,17 @@ Data is checked when loaded. Invalid data shows a clear error and not a broken s
 | `,` and `.` | Previous or next commit |
 | `[` and `]` | Slower or faster |
 | Left and right | Previous or next planet |
+| `F` | Follow your own ship |
 | Escape | Back to the overview |
 
-The address stores the dataset, date, speed and focus.
+The address stores the dataset, date, speed, skipping, followed ship and focused planet.
 
 ### Look
 
 Cinematic realism: detailed planets with atmosphere and clouds, one strong light source, deep shadows, glow on beams and engines, and a restrained lens flare.
 
 - **Generate planets in shaders** where possible. This gives endless variety without needing textures.
-- **Use one good ship model**, in glTF format, with colour variations.
+- **Design an original ship in code**, with colour variations. It can be swapped for a bought or free model later.
 - **Reuse none of the old models or textures**, because their sources are unknown.
 - **Record every outside asset** in `ASSETS.md`, with its source, author and licence. It must allow use on a public site.
 - **Offer two quality levels**, chosen automatically, with a manual override.
@@ -201,7 +232,8 @@ These are starting targets, to be confirmed by the renderer check.
 |---|---|---|
 | Typical | Recent laptop, high quality | 60 frames a second |
 | Stress | Recent laptop, high quality | 30 or more |
-| Typical | Mid-range phone, low quality | 30 or more |
+
+The target for a mid-range phone on low quality is 30 frames a second. Testing that on a real phone waits until before the public launch, so it isn't part of stage 1. The low quality setting is.
 
 Jumping to any date in the stress dataset takes under 100 ms on the laptop. Changing speed takes under 250 ms.
 
@@ -215,39 +247,52 @@ All generated from fixed seeds, so they never vary.
 | Typical | 12 | 8 | 90 days | About 1,500 | The default |
 | Stress | 50 | 100 | 1 year | About 20,000 | Performance |
 
+One person in each dataset is marked as the viewer.
+
 The small dataset includes:
 
 - a person with no GitHub account, and a bot
 - a commit that only removes code, one with no changes, and one over 1,000 lines
 - a repo created partway through, and one with no commits
 - two people committing to one repo at the same moment
-- one person committing to two repos seconds apart
+- one person committing to two repos seconds apart, and to two repos at the same moment
+- several commits in one visit that pass 1,000 lines only when added together
 
 ## Done when
 
-1. Reaching a date by playing forwards, playing backwards or jumping straight to it gives an identical galaxy at the same speed.
-2. Changing speed never changes any planet's size or the list of past commits.
-3. In every dataset, each ship is in orbit around the right planet when its commit lands, or fires a long-range beam under the jump limit. The tests report how often each dataset needs long-range beams at each speed.
-4. Outside jumps, automated checks find no sudden change in a ship's position or direction, and no path through a planet.
+1. Reaching a point by playing forwards, playing backwards or jumping straight to it gives an identical galaxy, for the same settings.
+2. Changing the speed never changes the date, any planet's true size or the list of past commits. Changing the followed ship changes only the camera.
+3. In every dataset, at every speed, every commit is acted out exactly once, by its author's ship at the right planet, no earlier than it lands and no more than 20 seconds of screen time after.
+4. Every trip and visit gets its full time. Outside the jump itself, automated checks find no sudden change in a ship's position or direction, and no visible path through a planet.
 5. No planets overlap, and adding a newer repo moves none of the others.
 6. Every case in the small dataset has an automated test.
-7. A copied address restores the same dataset, date, speed and focus.
-8. Performance targets are met and the measurements recorded.
+7. A copied address restores the same dataset, date, speed, skipping, followed ship and focus.
+8. The laptop performance targets are met and the measurements recorded.
 9. The app can be used by keyboard alone, and respects reduced motion.
 10. `ASSETS.md` covers every outside asset.
-11. Carl has watched the typical dataset from start to finish and is happy with how the ships move.
+11. Carl has watched the typical dataset from start to finish at the default speed and is happy with how the ships move.
 
 ## Order of work
 
-1. **Clear the ground.** Tag the 2016 code as `combat-2016` and the recovered 2013 prototype as `prototype-2013`. Remove the old code and set up the new project. Leave the `gh-pages` branch alone, so the 2016 demo stays online.
-2. **Renderer check.** Can run alongside step 3.
-3. **Facts and made-up data.** Planet sizes and commit lists at any date, with tests.
-4. **Plain galaxy.** Spheres for planets, the timeline and the camera, working end to end.
-5. **Ships.** Schedule, journeys, orbits and jumps, using simple shapes. Get the movement right before adding detail.
-6. **Beams.** Bursts, colours, grouping and the change bomb.
-7. **Cinematic look.** Planet shaders, ship model, lighting, glow and quality levels.
-8. **Finish.** HUD details, shareable addresses, accessibility and performance.
+The work is split into tickets under [issue 2](https://github.com/carlmw/gitlactica-dangerous/issues/2). Everything is built first, and Carl reviews it at the end.
+
+1. Set up the new project. Leave the `gh-pages` branch alone, so the 2016 demo stays online.
+2. Check the renderer.
+3. Watch planets grow over time.
+4. Control time fully.
+5. Watch ships work through their queues, using simple shapes.
+6. Follow your ship.
+7. See code move in beams.
+8. Read what's happening.
+9. Make planets and lighting cinematic.
+10. Make ships and beams cinematic.
+11. Make it work for everyone.
+12. Watch it and give feedback.
 
 ## Values to tune
 
-The 30-minute visit gap, 14-day idle limit, 1,000-line change bomb, journey and beam lengths, jump limit, and speed steps are first guesses. Keep them together in one settings file and adjust them by eye.
+The 14-day idle limit, 1,000-line change bomb, 2-hour quiet period and its 3-second limit, trip and visit times, 20-second delay limit and speed steps are first guesses. Keep them together in one settings file and adjust them by eye.
+
+## Looking ahead
+
+Ships only react to commits that have already landed, so live mode in stage 4 can use the same rules. Live activity will play a few seconds behind, just as past activity does.
