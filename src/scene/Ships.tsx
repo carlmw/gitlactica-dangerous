@@ -1,18 +1,24 @@
 import { useFrame } from "@react-three/fiber";
-import { useMemo, useRef } from "react";
+import { type RefObject, useMemo, useRef } from "react";
 import { BoxGeometry, ConeGeometry, type InstancedMesh, Matrix4, Vector3 } from "three";
 import type { Person } from "../history/types";
 import type { Player } from "../player";
 import { settings } from "../settings";
-import { createShipPoses, stretchOf } from "./shipPoses";
+import { createShipPoses, type ShipPose, stretchOf } from "./shipPoses";
 
 const HIDDEN = new Matrix4().makeScale(0, 0, 0);
 const { length } = settings.ships;
 
 type Kind = Person["kind"];
 
+type Props = {
+  player: Player;
+  /** Set each frame to where the ships are drawn, for whatever is drawn after them. */
+  posesRef: RefObject<Map<string, ShipPose>>;
+};
+
 /** Simple shapes for now, with one draw call for people and one for bots. */
-export function Ships({ player }: { player: Player }) {
+export function Ships({ player, posesRef }: Props) {
   const { people } = player.history;
   /** Each person keeps the same place in the mesh for their kind. */
   const places = useMemo(() => {
@@ -37,6 +43,7 @@ export function Ships({ player }: { player: Player }) {
   useFrame((_state, seconds) => {
     const { ships } = player.getGalaxy();
     const poses = update(ships, player.getSchedule(), seconds);
+    posesRef.current = poses;
     for (const mesh of Object.values(meshes.current)) {
       if (!mesh) continue;
       for (let index = 0; index < mesh.count; index++) mesh.setMatrixAt(index, HIDDEN);

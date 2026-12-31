@@ -1,8 +1,12 @@
 import { Canvas, useFrame } from "@react-three/fiber";
+import { useRef, useState } from "react";
 import type { Player } from "../player";
 import { settings } from "../settings";
+import { Beams } from "./Beams";
 import { type CameraGoal, CameraRig } from "./CameraRig";
+import { createPlanetRadii } from "./planetRadii";
 import { Planets } from "./Planets";
+import type { ShipPose } from "./shipPoses";
 import { Ships } from "./Ships";
 
 const camera = { fov: settings.camera.fieldOfView, near: 0.1, far: 5000 };
@@ -10,14 +14,17 @@ const camera = { fov: settings.camera.fieldOfView, near: 0.1, far: 5000 };
 type Props = { player: Player; goal: CameraGoal; onSelect: (repoId: string) => void };
 
 export function Scene({ player, goal, onSelect }: Props) {
+  const posesRef = useRef(new Map<string, ShipPose>());
+  const [radii] = useState(createPlanetRadii);
   return (
     <Canvas camera={camera}>
       <ambientLight intensity={0.5} />
       <directionalLight position={[2, 3, 1]} intensity={2.5} />
       {/* First, so that everything after it draws the same moment. */}
       <Clock player={player} />
-      <Planets player={player} onSelect={onSelect} />
-      <Ships player={player} />
+      <Planets player={player} radii={radii} onSelect={onSelect} />
+      <Ships player={player} posesRef={posesRef} />
+      <Beams player={player} posesRef={posesRef} radii={radii} />
       <CameraRig positions={player.getSchedule().positions} goal={goal} />
     </Canvas>
   );
