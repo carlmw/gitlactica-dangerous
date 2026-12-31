@@ -1,0 +1,83 @@
+import { renderToString } from "react-dom/server";
+import { expect, test } from "vitest";
+import { App } from "./App";
+import { datasets } from "./history/datasets";
+
+// These render to text, so they need no browser. Behaviour is tested in e2e.
+
+test("opens on the typical dataset, paused at the start, with labelled controls", () => {
+  const html = renderToString(<App />);
+  expect(html).toContain(">Play</button>");
+  expect(html).toContain(">Overview</button>");
+  expect(html).toMatch(/<option value="typical" selected="">Typical<\/option>/);
+  expect(html).toContain('aria-valuetext="Wed 1 Jul 2026, 00:00 UTC"');
+  for (const label of ["Previous commit", "Play backwards", "Next commit"]) {
+    expect(html).toContain(`>${label}</button>`);
+  }
+  expect(html).toMatch(/<option value="21600000" selected="">6 hours per second<\/option>/);
+  expect(html).toMatch(/<input type="checkbox" checked=""\/>Skip quiet periods/);
+  expect(html).toMatch(/<svg role="img" aria-label="Chart of [\d,]+ commits over 90 days\./);
+});
+
+test("opens at the moment and view in the address", () => {
+  const search = "?dataset=small&date=2026-03-06T14:22:05.007Z&speed=1d&skip=off&planet=web";
+  const html = renderToString(<App search={search} />);
+  expect(html).toMatch(/<option value="small" selected="">/);
+  expect(html).toContain('dateTime="2026-03-06T14:22:05.007Z"');
+  expect(html).toMatch(/<option value="86400000" selected="">1 day per second<\/option>/);
+  expect(html).toMatch(/<input type="checkbox"\/>Skip quiet periods/);
+  expect(html).toContain("Looking at harbour/web");
+});
+
+test("opens following the viewer, and says that their ship isn't there yet", () => {
+  const html = renderToString(<App search="?dataset=small" />);
+  expect(html.replaceAll("<!-- -->", "")).toContain("<label>Following <select>");
+  expect(html).toContain('<option value="ada" selected="">Ada Moreno (you)</option>');
+  expect(html).toContain(">Return to ship</button>");
+  expect(html).toContain("Outside the galaxy");
+});
+
+test("opens following the person in the address, by name if they have no login", () => {
+  const html = renderToString(<App search="?dataset=small&date=2026-03-05&ship=tom" />);
+  expect(html).toContain('<option value="tom" selected="">Tom Okafor</option>');
+  expect(html).toContain("<h2>Tom Okafor</h2>");
+  expect(html).not.toContain("<h2>harbour/api</h2>");
+  expect(html).not.toContain("Outside the galaxy");
+});
+
+test("opens following nobody", () => {
+  for (const search of ["?dataset=small&follow=off", "?dataset=small&planet=api"]) {
+    const html = renderToString(<App search={search} />);
+    expect(html).toContain('<option value="" selected="">Nobody</option>');
+    expect(html).not.toContain("Return to ship");
+    expect(html.includes("<h2>harbour/api</h2>")).toBe(search.includes("planet"));
+    expect(html).not.toContain("Outside the galaxy");
+  }
+});
+
+test("an address with an unknown planet and a date outside the history still opens", () => {
+  const html = renderToString(<App search="?dataset=small&date=2031-01-01&planet=gone" />);
+  expect(html).toContain('dateTime="2026-03-16T00:00:00.000Z"');
+  expect(html).not.toContain("Looking at");
+});
+
+test("invalid data shows what is wrong in place of the scene", () => {
+  const broken = datasets.small.create();
+  broken.events[0]!.repoId = "nowhere";
+  const typical = { label: "Typical", create: () => broken };
+  const html = renderToString(<App datasets={{ ...datasets, typical }} />);
+  expect(html).toContain("This data can’t be shown");
+  expect(html).toContain("events[0].repoId is &quot;nowhere&quot;, but no repo has that id.");
+  expect(html).not.toContain("<canvas");
+  expect(html).not.toContain("Play");
+  expect(html).toContain("<select");
+});
+
+test("a long list of problems is cut short", () => {
+  const broken = datasets.typical.create();
+  for (const event of broken.events) event.message = 0 as unknown as string;
+  const typical = { label: "Typical", create: () => broken };
+  const html = renderToString(<App datasets={{ ...datasets, typical }} />);
+  expect(html.match(/<li>/g)).toHaveLength(11);
+  expect(html.replaceAll("<!-- -->", "")).toContain("And 1490 more.");
+});
