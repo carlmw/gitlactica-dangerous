@@ -2,7 +2,7 @@
 
 A space simulator that visualises git activity across many repos. Repos are planets, committers are spaceships, and code travels between them as beams.
 
-It is being rebuilt from scratch. So far it shows made-up repos as plain planets that appear, grow and shrink as commits happen, and a simple ship for each person that flies between them to act out their commits. The camera follows your ship, or whichever you choose. Bots are orange boxes. The first stage is a [moving galaxy with made-up data](docs/specs/stage-1-moving-galaxy.md). The [brief](docs/brief.md) covers the wider plan.
+It is in early development. So far it shows made-up repos as plain planets that appear, grow and shrink as commits happen, and a simple ship for each person that flies between them to act out their commits. The camera follows your ship, or whichever you choose. Bots are orange boxes. The first stage is a [moving galaxy with made-up data](docs/specs/stage-1-moving-galaxy.md). The [brief](docs/brief.md) covers the wider plan.
 
 ## Run it
 
@@ -41,9 +41,13 @@ Before running the browser tests for the first time, run `pnpm exec playwright i
 
 Every pull request runs all of these except `pnpm dev`.
 
-## Older versions
+## Documentation
 
-| Tag | What it is |
-|---|---|
-| `prototype-2013` | The first prototype, a live view of many planets |
-| `combat-2016` | A space combat game, [still online](https://carlmw.github.io/gitlactica-dangerous/) from the `gh-pages` branch |
+- [Brief](docs/brief.md): the vision, decisions and open questions
+- [Stage 1 spec](docs/specs/stage-1-moving-galaxy.md): what is being built first
+- [Glossary](CONTEXT.md): what planets, ships, visits and other terms mean
+- [Decision records](docs/adr/): technical choices and the reasons for them
+
+## Contributing
+
+Commits follow [Conventional Commits](https://www.conventionalcommits.org/), and branches are named `<type>/<short-description>`. See [CLAUDE.md](CLAUDE.md#git-conventions) for details.
