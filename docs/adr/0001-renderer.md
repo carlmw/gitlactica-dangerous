@@ -44,7 +44,7 @@ Safari and Firefox.
 ## Consequences
 
 - Shaders are written once, in TSL.
-- Every visual change needs checking on both backends, because people without WebGPU get the WebGL 2 one.
+- People without WebGPU get the WebGL 2 backend, so a visual change can look different for them. Carl dropped the need to compare both by eye for each change, for now, on 31 December 2026. The browser tests still draw with WebGL 2 when the machine has no WebGPU.
 - Safari and Firefox still need checking before stage 1 is finished. If one of them has trouble with WebGPU, using the WebGL 2 backend there is the first thing to try.
 - React Three Fiber has to create the renderer asynchronously, and three.js upgrades need care while the renderer is experimental.
 - Moving to `WebGLRenderer` later would mean rewriting the shaders.
