@@ -54,7 +54,7 @@ test("beams on the stress dataset are quick enough to work out every frame", () 
   const stress = datasets.stress.create();
   for (const speed of [6 * HOUR, 7 * DAY]) {
     const schedule = buildSchedule(stress, { speed, skipsQuiet: true });
-    const update = createShipPoses();
+    const update = createShipPoses(schedule.positions);
     const beams = createBeamLines(stress.people.length);
     const look = createBeamLook(stress.people.length);
     const frames = 1000;

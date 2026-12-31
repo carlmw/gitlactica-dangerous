@@ -57,10 +57,7 @@ export function createBeamLines(shipCount: number) {
       const radius = radii.get(visit.repoId);
       if (!pose || !position || radius === undefined) continue;
       centre.set(...position);
-      outwards.subVectors(pose.position, centre);
-      // A ship can cut through a planet as it moves to a new place.
-      if (outwards.length() <= radius) continue;
-      outwards.normalize();
+      outwards.subVectors(pose.position, centre).normalize();
       // Across the ship's path, so that added and removed code are apart from any view.
       side.set(0, 0, 1).applyQuaternion(pose.quaternion).cross(outwards);
       if (side.lengthSq() < 1e-6) side.set(0, 1, 0).applyQuaternion(pose.quaternion).cross(outwards);

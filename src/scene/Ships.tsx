@@ -20,6 +20,7 @@ type Props = {
 /** Simple shapes for now, with one draw call for people and one for bots. */
 export function Ships({ player, posesRef }: Props) {
   const { people } = player.history;
+  const { positions } = player.getSchedule();
   /** Each person keeps the same place in the mesh for their kind. */
   const places = useMemo(() => {
     const counts: Record<Kind, number> = { human: 0, bot: 0 };
@@ -35,7 +36,7 @@ export function Ships({ player, posesRef }: Props) {
     }),
     [],
   );
-  const update = useMemo(() => createShipPoses(), []);
+  const update = useMemo(() => createShipPoses(positions), [positions]);
   const matrix = useMemo(() => new Matrix4(), []);
   const scale = useMemo(() => new Vector3(), []);
 

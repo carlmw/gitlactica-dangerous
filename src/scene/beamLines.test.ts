@@ -14,7 +14,7 @@ const pose = { position: new Vector3(4, 0, 0), quaternion: new Quaternion() };
 const planet = new Vector3(0, 0, 0);
 
 /** The lines for one ship at 4 units from a planet at the origin. */
-function linesFor(changes: Change[], { time = 1, radius = 2, at = pose, isBomb = false } = {}) {
+function linesFor(changes: Change[], { time = 1, radius = 2, isBomb = false } = {}) {
   const commit = { ...small.events[0]!, changes };
   const visit: Visit = {
     repoId: "api", departs: null, leftAt: null, burst: { from: 0, to: 2 }, to: isBomb ? 5 : 2,
@@ -23,7 +23,7 @@ function linesFor(changes: Change[], { time = 1, radius = 2, at = pose, isBomb =
   };
   const ship = { ...galaxyAt(schedule, 30).ships[0]!, visit };
   const { lines, count } = createBeamLines(1)(
-    [ship], new Map([[ship.person.id, at]]), new Map([["api", radius]]), new Map([["api", [0, 0, 0]]]), time,
+    [ship], new Map([[ship.person.id, pose]]), new Map([["api", radius]]), new Map([["api", [0, 0, 0]]]), time,
   );
   return lines.slice(0, count);
 }
@@ -70,10 +70,6 @@ test("nothing is drawn for a commit with no changes, or when no effect is playin
   expect(linesFor(both, { time: 2 })).toEqual([]);
 });
 
-test("nothing is drawn while a ship passes through a planet on its way to a new place", () => {
-  expect(linesFor(both, { at: { ...pose, position: new Vector3(1, 0, 0) } })).toEqual([]);
-});
-
 test("a bomb has one line each way that it moved code, larger than any beam", () => {
   const lines = linesFor([{ language: "Go", added: 5000, removed: 3 }], { time: 3.5, isBomb: true });
   expect(lines.map(({ kind, flow, language, progress }) => [kind, flow, language, progress])).toEqual([
@@ -87,7 +83,7 @@ test("a bomb has one line each way that it moved code, larger than any beam", ()
 describe("with real ships", () => {
   test("beams follow ships while they move to new places after a setting changes", () => {
     const other = buildSchedule(small, { speed: HOUR, skipsQuiet: true });
-    const update = createShipPoses();
+    const update = createShipPoses(schedule.positions);
     const beams = createBeamLines(small.people.length);
     const { commit, actsAt } = other.actions[5]!;
     update(galaxyAt(schedule, 20).ships, schedule, 0.016);
@@ -106,7 +102,7 @@ describe("with real ships", () => {
   test("lines are reused from frame to frame, and never run out", () => {
     const stress = datasets.stress.create();
     const busy = buildSchedule(stress, { speed: 6 * HOUR, skipsQuiet: true });
-    const update = createShipPoses();
+    const update = createShipPoses(busy.positions);
     const beams = createBeamLines(stress.people.length);
     const seen = new Set<BeamLine[]>();
     let most = 0;

@@ -64,6 +64,11 @@ export const settings = {
     awaySeconds: 1,
     /** How long ships take to move to new places when a setting changes. */
     blendSeconds: 0.5,
+    /** How far they keep from the largest planet's surface on the way. */
+    blendClearance: 0.4,
+    /** How far they bend to go round planets, least first, and how well they should miss. */
+    blendBends: [2, 4, 8, 14],
+    blendMiss: 1.8,
     length: 0.7,
     /** How many times longer a ship is drawn halfway through a jump. */
     jumpStretch: 7,

@@ -1,8 +1,13 @@
 import { Matrix4, Quaternion, Vector3 } from "three";
+import type { Vector } from "../galaxy/layout";
 import type { Ship } from "../galaxy/ships";
 import { settings } from "../settings";
+import { type Blend, createBlend } from "./shipBlend";
 
 export type ShipPose = { position: Vector3; quaternion: Quaternion };
+
+/** A ship on its way to a new place, and how it was turned from the way it should face. */
+type Move = { blend: Blend; turned: Quaternion };
 
 /**
  * Gives where to draw each ship, by person id. It follows the galaxy exactly,
@@ -13,35 +18,48 @@ export type ShipPose = { position: Vector3; quaternion: Quaternion };
  * Call the result once a frame with the time since the last one, even while
  * playback is paused.
  */
-export function createShipPoses() {
+export function createShipPoses(positions: ReadonlyMap<string, Vector>) {
+  const planets = [...positions.values()].map((position) => new Vector3(...position));
   let schedule: object | null = null;
   let shown = new Map<string, ShipPose>();
-  let from = new Map<string, ShipPose>();
+  let moves = new Map<string, Move>();
   let seconds = 0;
 
   return function update(ships: Ship[], current: object, frameSeconds: number) {
-    if (current === schedule) {
-      seconds += frameSeconds;
-    } else {
-      from = shown;
-      seconds = 0;
-      schedule = current;
-    }
+    const isNew = current !== schedule;
+    seconds = isNew ? 0 : seconds + frameSeconds;
+    schedule = current;
     const progress = Math.min(seconds / settings.ships.blendSeconds, 1);
     const share = progress * progress * (3 - 2 * progress);
 
-    shown = new Map(
-      ships.map((ship) => {
-        const pose = poseOf(ship);
-        const start = from.get(ship.person.id);
-        if (start && share < 1) {
-          pose.position.lerpVectors(start.position, pose.position, share);
-          pose.quaternion = start.quaternion.clone().slerp(pose.quaternion, share);
-        }
-        return [ship.person.id, pose];
-      }),
-    );
+    const next = new Map<string, ShipPose>();
+    // A ship that is out of sight for a while has nowhere to move from when it's back.
+    const moving = new Map<string, Move>();
+    for (const ship of ships) {
+      const id = ship.person.id;
+      const pose = poseOf(ship);
+      const start = shown.get(id);
+      const move = isNew ? start && moveBetween(start, pose, planets) : moves.get(id);
+      if (move && share < 1) {
+        moving.set(id, move);
+        pose.position = move.blend(pose.position, share);
+        pose.quaternion.multiply(move.turned.clone().slerp(NOT_TURNED, share));
+      }
+      next.set(id, pose);
+    }
+    moves = moving;
+    shown = next;
     return shown;
+  };
+}
+
+const NOT_TURNED = new Quaternion();
+
+/** The turn is measured once. The short way round could change as the ship turns. */
+function moveBetween(from: ShipPose, to: ShipPose, planets: Vector3[]): Move {
+  return {
+    blend: createBlend(from.position, to.position, planets),
+    turned: to.quaternion.clone().invert().multiply(from.quaternion),
   };
 }
 

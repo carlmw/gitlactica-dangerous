@@ -16,20 +16,21 @@ const ship = (position: Vector, direction: Vector = [0, 0, 1], changes: Partial<
   visit: null,
   ...changes,
 });
+const empty = new Map<string, Vector>();
 const slow = {};
 const fast = {};
 const { blendSeconds } = settings.ships;
 const placeOf = (poses: Map<string, { position: Vector3 }>) => poses.get("ada")?.position.toArray();
 
 test("ships are drawn where the schedule puts them, facing where they are going", () => {
-  const pose = createShipPoses()([ship([1, 2, 3], [1, 0, 0])], slow, 0.016).get("ada")!;
+  const pose = createShipPoses(empty)([ship([1, 2, 3], [1, 0, 0])], slow, 0.016).get("ada")!;
   expect(pose.position.toArray()).toEqual([1, 2, 3]);
   const nose = new Vector3(0, 0, 1).applyQuaternion(pose.quaternion);
   expect(nose.distanceTo(new Vector3(1, 0, 0))).toBeLessThan(1e-6);
 });
 
 test("a new schedule moves ships to their new places over half a second", () => {
-  const update = createShipPoses();
+  const update = createShipPoses(empty);
   update([ship([0, 0, 0])], slow, 0.016);
   expect(placeOf(update([ship([10, 0, 0])], fast, 0.016))).toEqual([0, 0, 0]);
   expect(placeOf(update([ship([10, 0, 0])], fast, blendSeconds / 2))![0]).toBeCloseTo(5);
@@ -38,7 +39,7 @@ test("a new schedule moves ships to their new places over half a second", () => 
 });
 
 test("a second change carries on from where the ship is on screen", () => {
-  const update = createShipPoses();
+  const update = createShipPoses(empty);
   update([ship([0, 0, 0])], slow, 0.016);
   update([ship([10, 0, 0])], fast, 0.016);
   update([ship([10, 0, 0])], fast, blendSeconds / 2);
@@ -46,7 +47,7 @@ test("a second change carries on from where the ship is on screen", () => {
 });
 
 test("turns the short way round, even to face the opposite way", () => {
-  const update = createShipPoses();
+  const update = createShipPoses(empty);
   update([ship([0, 0, 0], [0, 0, 1])], slow, 0.016);
   update([ship([0, 0, 0], [0, 0, -1])], fast, 0.016);
   const { quaternion } = update([ship([0, 0, 0], [0, 0, -1])], fast, blendSeconds / 2).get("ada")!;
@@ -54,12 +55,34 @@ test("turns the short way round, even to face the opposite way", () => {
 });
 
 test("going to a date moves ships at once, and so does one that wasn't there before", () => {
-  const update = createShipPoses();
+  const update = createShipPoses(empty);
   update([ship([0, 0, 0])], slow, 0.016);
   expect(placeOf(update([ship([10, 0, 0])], slow, 0.016))).toEqual([10, 0, 0]);
   update([], slow, 0.016);
   expect(placeOf(update([ship([3, 0, 0])], fast, 0.016))).toEqual([3, 0, 0]);
   expect(update([], fast, 0.016).size).toBe(0);
+});
+
+test("a ship that goes out of sight during a move has nowhere to carry on from when it's back", () => {
+  const update = createShipPoses(empty);
+  update([ship([0, 0, 0])], slow, 0.016);
+  update([ship([10, 0, 0])], fast, 0.016);
+  update([], fast, 0.016);
+  expect(placeOf(update([ship([10, 0, 0])], fast, 0.016))).toEqual([10, 0, 0]);
+});
+
+test("a ship goes round a planet that is right in its way", () => {
+  const planet = new Vector3(20, 0, 0);
+  const update = createShipPoses(new Map([["api", [20, 0, 0]]]));
+  update([ship([0, 0, 0])], slow, 0.016);
+  update([ship([40, 0, 0])], fast, 0.016);
+  let closest = Infinity;
+  for (let i = 0; i < 50; i++) {
+    const { position } = update([ship([40, 0, 0])], fast, blendSeconds / 50).get("ada")!;
+    closest = Math.min(closest, position.distanceTo(planet));
+  }
+  expect(closest).toBeGreaterThan(settings.planet.maxRadius);
+  expect(closest).toBeLessThan(settings.planet.maxRadius * 3);
 });
 
 test("ships stretch into a streak during a jump, and only then", () => {

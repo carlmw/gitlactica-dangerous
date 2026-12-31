@@ -40,7 +40,7 @@ function placeInShot(view: View, aspect: number, point: Vector) {
 function follow(personId: string, aspect = 16 / 9, on = schedule) {
   const motion = createCameraMotion(on.positions);
   motion.goTo({ repoId: null, personId });
-  const drawShips = createShipPoses();
+  const drawShips = createShipPoses(on.positions);
   let current = on;
   let view: View = { position: [0, 0, 1], target: [0, 0, 0] };
   return {
@@ -302,7 +302,7 @@ test("following anyone, or nobody, gives the same dates and the same galaxy", ()
       const galaxy = player.getGalaxy();
       const before = structuredClone(galaxy);
       const { ships } = galaxy;
-      const poses = createShipPoses()(ships, player.getSchedule(), 1 / 20);
+      const poses = createShipPoses(player.getSchedule().positions)(ships, player.getSchedule(), 1 / 20);
       view = motion.update({ view, ships, poses, schedule: player.getSchedule(), aspect: 1, seconds: 1 / 20 }) ?? view;
       motion.settled(view);
       expect(player.getGalaxy()).toEqual(before);
