@@ -1,15 +1,17 @@
 # Frame rates
 
-**The app hasn't been measured yet.** It was built on a machine with no graphics card, so this needs the development Mac.
+The stress dataset passes. **The typical dataset hasn't been measured yet.**
 
 The targets are from the [spec](https://github.com/carlmw/gitlactica-dangerous/issues/2), on high quality.
 
 | Dataset | Target fps | Average fps | Median ms | 95th ms | 99th ms | Drawn with | Size |
 |---|---|---|---|---|---|---|---|
 | Typical | 60 | | | | | | |
-| Stress | 30 | | | | | | |
+| Stress | 30 | 120.0 | 8.3 | 9.3 | 9.4 | WebGPU | 3024 × 1724 |
 
-The [renderer check](adr/0001-renderer.md) met both targets with a similar scene, but it wasn't the app.
+Carl measured these on 31 December 2026. The browser and Mac still need adding.
+
+The [renderer check](adr/0001-renderer.md) also met both targets, with a similar scene that wasn't the app.
 
 ## How to measure
 
