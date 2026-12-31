@@ -30,6 +30,9 @@ const button = (page: Page, name: string) => page.getByRole("button", { name, ex
 const shownDate = async (page: Page) =>
   Date.parse((await page.locator("time").getAttribute("datetime")) ?? "");
 
+/** The last of a glide is slow, and so are screenshots on a machine with no GPU. */
+const SETTLES = { timeout: 10_000 };
+
 /** Waits until two pictures in a row are the same, then returns one. */
 async function settledPicture(page: Page) {
   let picture = await page.screenshot();
@@ -38,7 +41,7 @@ async function settledPicture(page: Page) {
       const previous = picture;
       picture = await page.screenshot();
       return picture.equals(previous);
-    })
+    }, SETTLES)
     .toBe(true);
   return picture;
 }

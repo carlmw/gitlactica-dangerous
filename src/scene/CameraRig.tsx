@@ -4,6 +4,7 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import type { Player } from "../player";
 import { settings } from "../settings";
 import { createCameraMotion } from "./cameraMotion";
+import { glideShare } from "./glide";
 import type { ShipPose } from "./shipPoses";
 import { overviewOf, type View } from "./views";
 
@@ -67,6 +68,7 @@ export function CameraRig({ player, posesRef, goal }: Props) {
       camera.position.set(...view.position);
       orbit.target.set(...view.target);
     }
+    orbit.dampingFactor = glideShare(seconds);
     orbit.update();
     motion.settled(current());
   });

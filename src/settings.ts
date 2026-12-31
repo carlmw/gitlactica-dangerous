@@ -150,6 +150,8 @@ export const settings = {
     /** Space left around whatever is being framed, as a multiple of its size. */
     margin: 1.1,
     flightSeconds: 1.2,
+    /** How long the camera takes to lose two thirds of its glide after a drag. */
+    glideSeconds: 0.325,
     closest: 4,
     /** How far you can zoom out, as a multiple of the overview distance. */
     furthest: 4,

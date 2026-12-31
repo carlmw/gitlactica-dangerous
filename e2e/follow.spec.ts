@@ -30,6 +30,9 @@ function shipOnScreen(page: Page, personId: string) {
   return { x: ((x + 1) / 2) * width, y: ((1 - y) / 2) * height };
 }
 
+/** The last of a glide is slow, and so are screenshots on a machine with no GPU. */
+const SETTLES = { timeout: 10_000 };
+
 /** The picture once the camera is still, without the controls at the top and bottom. */
 async function galaxyPicture(page: Page) {
   const take = () => page.screenshot({ clip: { x: 0, y: 80, width: 1280, height: 480 } });
@@ -39,7 +42,7 @@ async function galaxyPicture(page: Page) {
       const previous = picture;
       picture = await take();
       return picture.equals(previous);
-    })
+    }, SETTLES)
     .toBe(true);
   return picture;
 }
