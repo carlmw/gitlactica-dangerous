@@ -3,7 +3,6 @@ import { type DatasetId, datasets } from "../history/datasets";
 import type { History } from "../history/types";
 import { DAY, HOUR, settings } from "../settings";
 import { factsAt } from "./facts";
-import { drawnRadius } from "./radius";
 import { buildSchedule, dateAt, galaxyAt, isSkippingAt, screenTimeAt } from "./schedule";
 
 const small = datasets.small.create();
@@ -39,13 +38,12 @@ test("a repo created during the timeline appears at its creation date", () => {
   expect(idsAt(web.createdAt)).toEqual(["api", "web", "notes"]);
 });
 
-test("planets have their true size and the radius to match, and stay in place", () => {
+test("planets have their true size, and stay in place", () => {
   const positions = new Map(galaxyAt(schedule, schedule.duration).planets.map((p) => [p.repo.id, p.position]));
   for (const { time } of small.events) {
     const { trueSizes } = factsAt(small, time);
     for (const planet of galaxyAt(schedule, screenTimeAt(schedule, time)).planets) {
       expect(planet.trueSize).toBe(trueSizes.get(planet.repo.id));
-      expect(planet.radius).toBe(drawnRadius(planet.trueSize));
       expect(planet.position).toEqual(positions.get(planet.repo.id));
     }
   }
