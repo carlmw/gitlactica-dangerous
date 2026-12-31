@@ -21,6 +21,7 @@ Then open the address it prints.
 - **Camera:** drag to orbit, right-drag to pan, and scroll to zoom. On a touch screen, use one finger to orbit, and two to pan and zoom.
 - **Beams:** darts show code moving, coloured by language. Added code goes from ship to planet, in a green glow. Removed code comes back, in red. A very large commit is a single ball, the change bomb.
 - **Planets:** click one to move in on it, and press Overview to go back.
+- **Text:** the panels list the latest commits, and describe the planet you're looking at.
 
 The made-up data comes in three sizes: small, typical and stress. Each is the same every time. Values to adjust by eye, such as the speed, planet sizes and how ships fly, are in [`src/settings.ts`](src/settings.ts).
 

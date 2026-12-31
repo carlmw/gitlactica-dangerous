@@ -1,0 +1,32 @@
+.labels {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* labelLayer.ts sets the size, and measures text in this same font. */
+.labels span {
+  position: absolute;
+  top: 0;
+  left: 0;
+  box-sizing: border-box;
+  overflow: hidden;
+  border-radius: 4px;
+  background: rgb(0 0 0 / 65%);
+  color: #e6ebf2;
+  font: 14px system-ui, sans-serif;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0;
+  transition-property: opacity;
+}
+
+.labels .ship {
+  color: #9ecbff;
+}
+
+.labels .shown {
+  opacity: 1;
+}
