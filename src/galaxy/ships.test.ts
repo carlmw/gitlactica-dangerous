@@ -249,7 +249,8 @@ describe.each(cases)("$id at $speedId per second, skipping: $skipsQuiet", ({ id,
   });
 
   // The rest of the time ships are in orbit, which takes too long to check everywhere.
-  test.runIf(id === "small")("nor does anything go wrong between trips", () => {
+  if (id !== "small") return;
+  test("nor does anything go wrong between trips", () => {
     const faults = built.ships.flatMap((route) => faultsIn((time) => shipAt(route, time), 0, built.duration, planets));
     expect(faults).toEqual([]);
   });

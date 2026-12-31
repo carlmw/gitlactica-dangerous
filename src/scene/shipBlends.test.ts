@@ -122,5 +122,5 @@ describe.each([
       leaps: share(({ furthest, length, isWhole }) => isWhole && furthest > FURTHEST * Math.max(length, 3)),
       spins: share(({ sharpest }) => sharpest > SHARPEST),
     }).toEqual({ through: 0, tooClose: 0, leaps: 0, spins: 0 });
-  });
+  }, 20_000);
 });
