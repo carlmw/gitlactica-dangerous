@@ -1,0 +1,55 @@
+import { ease } from "../ease";
+import type { Vector } from "../galaxy/layout";
+import type { Ship } from "../galaxy/ships";
+import { settings } from "../settings";
+import { distanceToFit, type View } from "./views";
+
+const { planetShare, radius, angle } = settings.camera.follow;
+
+/**
+ * The view that follows a ship. It depends only on where the ship is, never on an
+ * earlier view, so the camera can't lag behind and lose it. It is as smooth as
+ * the ship's own path.
+ *
+ * `turn` is the direction to look from, in radians around the ship.
+ */
+export function followView(
+  ship: Ship,
+  positions: Map<string, Vector>,
+  turn: number,
+  aspect: number,
+): View {
+  const target = targetOf(ship, positions);
+  const distance = distanceToFit(radius, aspect);
+  const rise = (angle * Math.PI) / 180;
+  const back = distance * Math.cos(rise);
+  return {
+    position: [
+      target[0] + back * Math.sin(turn),
+      target[1] + distance * Math.sin(rise),
+      target[2] + back * Math.cos(turn),
+    ],
+    target,
+  };
+}
+
+/**
+ * In orbit this is between the ship and its planet, which keeps the camera
+ * steadier. During a trip it moves to the ship, and then back.
+ */
+function targetOf({ position, phase, progress, repoId }: Ship, positions: Map<string, Vector>): Vector {
+  const planet = repoId === null ? undefined : positions.get(repoId);
+  if (!planet) return position;
+  const away = phase === "leave" ? progress : phase === "enter" ? 1 - progress : 0;
+  const share = planetShare * (1 - ease(away));
+  return [
+    position[0] + (planet[0] - position[0]) * share,
+    position[1] + (planet[1] - position[1]) * share,
+    position[2] + (planet[2] - position[2]) * share,
+  ];
+}
+
+/** The direction a view looks from, for `followView`. */
+export function turnOf({ position, target }: View) {
+  return Math.atan2(position[0] - target[0], position[2] - target[2]);
+}

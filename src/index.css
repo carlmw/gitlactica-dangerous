@@ -1,0 +1,196 @@
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: #000;
+  color: #e6ebf2;
+  color-scheme: dark;
+  font: 16px/1.5 system-ui, sans-serif;
+  overflow: hidden;
+}
+
+button,
+select {
+  font: inherit;
+  min-height: 44px;
+  padding: 0 1em;
+}
+
+:focus-visible {
+  outline: 2px solid #9ecbff;
+  outline-offset: 2px;
+}
+
+.dataset,
+.focus,
+.timeline {
+  position: fixed;
+  display: flex;
+  align-items: center;
+  gap: 0.75em;
+}
+
+.focus {
+  top: 1rem;
+  left: 1rem;
+}
+
+/* Clicks between the controls reach the galaxy. */
+.focus,
+.follow {
+  pointer-events: none;
+}
+
+.focus :is(button, label, select) {
+  pointer-events: auto;
+}
+
+.follow {
+  display: flex;
+  align-items: center;
+  gap: 0.5em 0.75em;
+}
+
+.follow select {
+  max-width: 12rem;
+}
+
+.dataset {
+  top: 1rem;
+  right: 1rem;
+}
+
+.timeline {
+  inset: auto 1rem 1rem;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.5em;
+  /* Clicks between the controls reach the galaxy. */
+  pointer-events: none;
+}
+
+.timeline :is(button, label, input, select) {
+  pointer-events: auto;
+}
+
+.transport,
+.date {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5em 0.75em;
+}
+
+.transport button[aria-disabled="true"] {
+  opacity: 0.5;
+}
+
+.skip {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  min-height: 44px;
+}
+
+.skipping {
+  color: #ffd58a;
+}
+
+.track {
+  --thumb: 12px;
+  position: relative;
+  flex: 1 1 12rem;
+  height: 44px;
+}
+
+/* The middle of the thumb travels this far, so dates line up with the slider. */
+.track svg {
+  position: absolute;
+  left: calc(var(--thumb) / 2);
+  width: calc(100% - var(--thumb));
+  height: 100%;
+  box-sizing: border-box;
+  border-bottom: 1px solid #8fa3bf;
+  fill: #5f7da6;
+}
+
+.track input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  appearance: none;
+  background: none;
+  touch-action: none;
+}
+
+/* These two can't share a rule: a browser drops one with a selector it doesn't know. */
+.track input::-webkit-slider-thumb {
+  appearance: none;
+  box-sizing: border-box;
+  width: var(--thumb);
+  height: 44px;
+  border: 2px solid #000;
+  border-radius: 6px;
+  background: #e6ebf2;
+}
+
+.track input::-moz-range-thumb {
+  box-sizing: border-box;
+  width: var(--thumb);
+  height: 44px;
+  border: 2px solid #000;
+  border-radius: 6px;
+  background: #e6ebf2;
+}
+
+.shown-date {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.375;
+}
+
+.date time {
+  font-variant-numeric: tabular-nums;
+}
+
+.data-error {
+  box-sizing: border-box;
+  height: 100%;
+  max-width: 45rem;
+  margin: 0 auto;
+  padding: 5rem 1rem 1rem;
+  overflow: auto;
+}
+
+/* Three rows, which reading.css leaves room for. */
+@media (max-width: 62.5rem) {
+  .focus {
+    right: 1rem;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.5em;
+  }
+
+  .follow {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+
+  .follow label {
+    display: flex;
+    align-items: center;
+    gap: 0.25em;
+    max-width: calc(100% - 10rem);
+  }
+
+  .follow select {
+    flex: 1;
+    min-width: 0;
+  }
+}
