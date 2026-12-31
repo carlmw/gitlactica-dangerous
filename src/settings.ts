@@ -68,6 +68,43 @@ export const settings = {
     /** How many times longer a ship is drawn halfway through a jump. */
     jumpStretch: 7,
   },
+  beams: {
+    /** How many languages a burst shows before it groups the rest. */
+    languages: 3,
+    /** For one language going one way, on a log scale of its lines. */
+    minWidth: 0.02,
+    maxWidth: 0.07,
+    minParticles: 3,
+    maxParticles: 24,
+    /** This many lines or more get the widest beam and the most particles. */
+    maxLines: 2000,
+    /** The share of a burst that each particle takes to cross. */
+    travelShare: 0.35,
+    /** The size of a particle, as a multiple of the beam's width. */
+    particleSize: 1.8,
+    /** How many times longer than wide a particle is. */
+    particleLength: 3,
+    /** The space between added and removed code where they meet the planet. */
+    gap: 0.12,
+    /** How much closer together beams are at the ship: 0 is a single point. */
+    shipSpread: 0.35,
+    /** Glows around the code to show which way it goes. */
+    addedColour: "#3fb950",
+    removedColour: "#f85149",
+    /** How much wider the glow is than the beams in it, and how solid. */
+    glowWidth: 0.05,
+    glowOpacity: 0.3,
+    bomb: {
+      radius: 0.24,
+      /** How far its ring spreads. */
+      ringRadius: 1.5,
+      /** The width of its trail, as a share of its own. */
+      trailWidth: 0.6,
+      /** When it sets off and when it lands, as shares of its time. */
+      gatherShare: 0.25,
+      landShare: 0.6,
+    },
+  },
   orbits: {
     /** Orbits fill the space from just outside the largest planet. */
     innermost: 3.8,
