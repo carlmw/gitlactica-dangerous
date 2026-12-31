@@ -9,7 +9,7 @@ The targets are from the [spec](https://github.com/carlmw/gitlactica-dangerous/i
 | Typical | 60 | | | | | | |
 | Stress | 30 | 120.0 | 8.3 | 9.3 | 9.4 | WebGPU | 3024 × 1724 |
 
-Carl measured these on 31 December 2026. The browser and Mac still need adding.
+Carl measured these on 31 December 2026, on the same Apple M2 Pro Mac as the renderer check. The browser still needs adding.
 
 The [renderer check](adr/0001-renderer.md) also met both targets, with a similar scene that wasn't the app.
 
