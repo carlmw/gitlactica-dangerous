@@ -39,6 +39,13 @@ select {
   left: 1rem;
 }
 
+.follow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5em 0.75em;
+}
+
 .dataset {
   top: 1rem;
   right: 1rem;

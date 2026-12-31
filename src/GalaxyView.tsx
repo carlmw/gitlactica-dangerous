@@ -2,7 +2,9 @@ import { useEffect, useState } from "react";
 import type { Address } from "./address";
 import type { AddressBar } from "./addressBar";
 import type { History } from "./history/types";
+import { FollowControl } from "./hud/FollowControl";
 import { Timeline } from "./hud/Timeline";
+import { openingGoal } from "./openingGoal";
 import { createPlayer } from "./player";
 import type { CameraGoal } from "./scene/CameraRig";
 import { Scene } from "./scene/Scene";
@@ -21,29 +23,42 @@ export function GalaxyView({ history, opening, addressBar }: Props) {
     const { speed, skipsQuiet, date } = opening;
     return createPlayer(history, { speed, skipsQuiet }, date ?? history.start);
   });
-  const [goal, setGoal] = useState<CameraGoal>({ repoId: opening.planetId });
+  const [goal, setGoal] = useState<CameraGoal>(() => openingGoal(history, opening));
   const focused = history.repos.find((repo) => repo.id === goal.repoId);
   const planetId = focused?.id ?? null;
+  const followedId = goal.personId ?? null;
+  const follow = (personId: string) => setGoal({ repoId: null, personId });
 
   useEffect(() => {
     addressBar.follow(() => {
       const { speed, skipsQuiet } = player.getSchedule().settings;
-      return { datasetId, date: player.getDate(), speed, skipsQuiet, planetId };
+      return { datasetId, date: player.getDate(), speed, skipsQuiet, planetId, followedId };
     });
     const unsubscribe = player.subscribe(addressBar.changed);
     return () => {
       unsubscribe();
       addressBar.release();
     };
-  }, [addressBar, datasetId, planetId, player]);
+  }, [addressBar, datasetId, followedId, planetId, player]);
 
   return (
     <>
-      <Scene player={player} goal={goal} onSelect={(repoId) => setGoal({ repoId })} />
+      <Scene
+        player={player}
+        goal={goal}
+        onSelect={(repoId) => setGoal({ repoId })}
+        onFollow={follow}
+      />
       <div className="focus">
         <button type="button" onClick={() => setGoal({ repoId: null })}>
           Overview
         </button>
+        <FollowControl
+          player={player}
+          followedId={followedId}
+          onFollow={follow}
+          onStop={() => setGoal({ repoId: null })}
+        />
         <output>{focused ? `Looking at ${focused.name}` : ""}</output>
       </div>
       <Timeline player={player} />

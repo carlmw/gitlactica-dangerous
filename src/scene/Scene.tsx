@@ -4,12 +4,18 @@ import { settings } from "../settings";
 import { type CameraGoal, CameraRig } from "./CameraRig";
 import { Planets } from "./Planets";
 import { Ships } from "./Ships";
+import { ShipTargets } from "./ShipTargets";
 
 const camera = { fov: settings.camera.fieldOfView, near: 0.1, far: 5000 };
 
-type Props = { player: Player; goal: CameraGoal; onSelect: (repoId: string) => void };
+type Props = {
+  player: Player;
+  goal: CameraGoal;
+  onSelect: (repoId: string) => void;
+  onFollow: (personId: string) => void;
+};
 
-export function Scene({ player, goal, onSelect }: Props) {
+export function Scene({ player, goal, onSelect, onFollow }: Props) {
   return (
     <Canvas camera={camera}>
       <ambientLight intensity={0.5} />
@@ -18,7 +24,8 @@ export function Scene({ player, goal, onSelect }: Props) {
       <Clock player={player} />
       <Planets player={player} onSelect={onSelect} />
       <Ships player={player} />
-      <CameraRig positions={player.getSchedule().positions} goal={goal} />
+      <ShipTargets player={player} onFollow={onFollow} />
+      <CameraRig player={player} goal={goal} />
     </Canvas>
   );
 }

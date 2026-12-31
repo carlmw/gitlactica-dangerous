@@ -1,77 +1,69 @@
 import { useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useMemo, useRef } from "react";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import type { Vector } from "../galaxy/layout";
+import type { Player } from "../player";
 import { settings } from "../settings";
-import { focusOn, overviewOf, type View, viewBetween } from "./views";
+import { createCameraMotion } from "./cameraMotion";
+import { overviewOf, type View } from "./views";
 
 /** What the camera should go to. A new object starts a new flight. */
-export type CameraGoal = { repoId: string | null };
+export type CameraGoal = {
+  /** The planet to focus on. null for the overview, or when following. */
+  repoId: string | null;
+  /** The person whose ship to follow, if any. */
+  personId?: string;
+};
 
-type Props = { positions: Map<string, Vector>; goal: CameraGoal };
-
-type Flight = { from: View; to: View; seconds: number };
+type Props = { player: Player; goal: CameraGoal };
 
 /**
- * Orbits, pans and zooms by hand, and flies to a planet or the overview. It runs
- * on real time, so it works while the timeline is paused.
+ * Orbits, pans and zooms by hand, and otherwise goes where `createCameraMotion`
+ * says. It runs on real time, so it works while the timeline is paused.
  */
-export function CameraRig({ positions, goal }: Props) {
+export function CameraRig({ player, goal }: Props) {
+  const { positions } = player.getSchedule();
   const camera = useThree((state) => state.camera);
   const canvas = useThree((state) => state.gl.domElement);
   const getState = useThree((state) => state.get);
   const controls = useRef<OrbitControls>(null);
-  const flight = useRef<Flight>(null);
-  const hasOpened = useRef(false);
+  const motion = useMemo(() => createCameraMotion(positions), [positions]);
 
   useLayoutEffect(() => {
     const orbit = new OrbitControls(camera, canvas);
     orbit.enableDamping = true;
     orbit.minDistance = settings.camera.closest;
-    // Taking hold of the camera stops any flight.
-    orbit.addEventListener("start", () => {
-      flight.current = null;
-    });
     controls.current = orbit;
-    hasOpened.current = false;
     return () => {
       orbit.dispose();
       controls.current = null;
     };
   }, [camera, canvas]);
 
-  useEffect(() => {
-    const orbit = controls.current;
-    if (!orbit) return;
-    const { width, height } = getState().size;
-    const aspect = width / height;
-    const overview = overviewOf([...positions.values()], aspect);
-    orbit.maxDistance = distanceOf(overview) * settings.camera.furthest;
-
-    // The first view is where the camera starts, so there is no flight to it.
-    const isOpening = !hasOpened.current;
-    const from: View = isOpening
-      ? overview
-      : { position: camera.position.toArray(), target: orbit.target.toArray() };
-    const planet = goal.repoId === null ? undefined : positions.get(goal.repoId);
-    const to = planet ? focusOn(planet, from, aspect) : overview;
-    flight.current = { from: isOpening ? to : from, to, seconds: 0 };
-    hasOpened.current = true;
-  }, [camera, getState, goal, positions]);
+  // Before the first frame, so that the camera opens in the right place.
+  useLayoutEffect(() => motion.goTo(goal), [goal, motion]);
 
   useFrame((_state, seconds) => {
     const orbit = controls.current;
     if (!orbit) return;
-    const current = flight.current;
-    if (current) {
-      current.seconds += seconds;
-      const progress = current.seconds / settings.camera.flightSeconds;
-      const view = viewBetween(current.from, current.to, progress);
+    const { width, height } = getState().size;
+    const aspect = width / height;
+    orbit.maxDistance =
+      distanceOf(overviewOf([...positions.values()], aspect)) * settings.camera.furthest;
+
+    const current = () => ({ position: camera.position.toArray(), target: orbit.target.toArray() });
+    const view = motion.update({
+      view: current(),
+      ships: player.getGalaxy().ships,
+      schedule: player.getSchedule(),
+      aspect,
+      seconds,
+    });
+    if (view) {
       camera.position.set(...view.position);
       orbit.target.set(...view.target);
-      if (progress >= 1) flight.current = null;
     }
     orbit.update();
+    motion.settled(current());
   });
 
   return null;

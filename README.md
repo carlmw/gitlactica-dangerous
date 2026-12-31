@@ -19,7 +19,8 @@ Then open the address it prints.
 - **Pace:** choose a speed, and whether to skip quiet periods.
 - **Sharing:** copy the page address to share the same moment and view.
 - **Camera:** drag to orbit, right-drag to pan, and scroll to zoom. On a touch screen, use one finger to orbit, and two to pan and zoom.
-- **Planets:** click one to move in on it, and press Overview to go back.
+- **Ships:** it opens following your ship. Click another ship, or choose a person from the list, to follow them instead. Moving the camera lets you look around, and Return to ship takes you back.
+- **Planets:** click one to move in on it, and press Overview to go back. Both stop following.
 
 The made-up data comes in three sizes: small, typical and stress. Each is the same every time. Values to adjust by eye, such as the speed, planet sizes and how ships fly, are in [`src/settings.ts`](src/settings.ts).
 

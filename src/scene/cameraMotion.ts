@@ -1,0 +1,122 @@
+import type { Vector } from "../galaxy/layout";
+import type { Ship } from "../galaxy/ships";
+import { settings } from "../settings";
+import type { CameraGoal } from "./CameraRig";
+import { followView, turnOf } from "./followView";
+import { focusOn, overviewOf, type View, viewBetween } from "./views";
+
+type Frame = {
+  /** Where the camera is now. */
+  view: View;
+  ships: Ship[];
+  /** Anything that is replaced when the schedule is. */
+  schedule: object;
+  /** The width of the canvas divided by its height. */
+  aspect: number;
+  /** Time since the last frame. */
+  seconds: number;
+};
+
+/**
+ * `length` 0 is a cut. `lead` is how many times faster the camera turns than it
+ * moves, so that it can find a ship before it gets there.
+ */
+type Flight = { from: View; seconds: number; length: number; lead: number };
+
+/** The least a view changes by when someone moves the camera. */
+const MOVED = 1e-5;
+
+/**
+ * Decides where the camera goes. It is told what is on screen and only gives back
+ * views, so it can't affect the timing.
+ *
+ * Call `update` once a frame, then `settled` with where the camera ended up. If
+ * it is anywhere else at the next frame, someone has moved it by hand.
+ */
+export function createCameraMotion(
+  positions: Map<string, Vector>,
+  flightSeconds: number = settings.camera.flightSeconds,
+) {
+  let goal: CameraGoal = { repoId: null };
+  let nextGoal: CameraGoal | null = goal;
+  let hasOpened = false;
+  let isByHand = false;
+  /** Whether the followed ship was there in the last frame. */
+  let wasThere = false;
+  let schedule: object | null = null;
+  let left: View | null = null;
+  let flight: Flight | null = null;
+  /** Kept through a goal, so that the camera never swings round. */
+  let start: View = { position: [0, 0, 1], target: [0, 0, 0] };
+
+  function viewOf(ship: Ship | undefined, aspect: number): View {
+    if (ship) return followView(ship, positions, turnOf(start), aspect);
+    const planet = goal.repoId === null ? undefined : positions.get(goal.repoId);
+    // A followed ship that isn't in the galaxy will come from outside it.
+    return planet ? focusOn(planet, start, aspect) : overviewOf([...positions.values()], aspect);
+  }
+
+  return {
+    /** Takes the camera back from any manual control. */
+    goTo(next: CameraGoal) {
+      nextGoal = next;
+    },
+
+    /** Gives the new view, or null to leave the camera as it is. */
+    update({ view, ships, schedule: current, aspect, seconds }: Frame): View | null {
+      if (left && !isSame(left, view)) isByHand = true;
+      if (nextGoal?.personId !== undefined && nextGoal.personId === goal.personId && !isByHand) {
+        nextGoal = null; // It is already with this ship, or on its way.
+      }
+      const isNewGoal = nextGoal !== null;
+      goal = nextGoal ?? goal;
+      nextGoal = null;
+      const ship = ships.find(({ person }) => person.id === goal.personId);
+      const isThere = ship !== undefined;
+      const fly = (length: number, lead = 1) => {
+        flight = { from: view, seconds: 0, length, lead };
+      };
+      const shipLead = isThere ? settings.camera.follow.lead : 1;
+
+      if (isNewGoal) {
+        isByHand = false;
+        start = hasOpened ? view : overviewOf([...positions.values()], aspect);
+        // The first view is where the camera starts, so there is no flight to it.
+        if (hasOpened) fly(flightSeconds, shipLead);
+      } else if (isByHand) {
+        flight = null;
+      } else if (isThere !== wasThere) {
+        fly(flightSeconds, shipLead);
+      } else if (isThere && current !== schedule) {
+        // Ships take this long to move to their new places, so this keeps up.
+        fly(settings.ships.blendSeconds);
+      } else if (flight) {
+        flight.seconds += seconds;
+      }
+      hasOpened = true;
+      wasThere = isThere;
+      schedule = current;
+
+      if (isByHand) return null;
+      const to = viewOf(ship, aspect);
+      if (!flight) return to;
+      const { from, length, lead } = flight;
+      const progress = length === 0 ? 1 : flight.seconds / length;
+      if (progress >= 1) flight = null;
+      return {
+        position: viewBetween(from, to, progress).position,
+        target: viewBetween(from, to, progress * lead).target,
+      };
+    },
+
+    settled(view: View) {
+      left = view;
+    },
+  };
+}
+
+function isSame(a: View, b: View) {
+  return (["position", "target"] as const).every((part) =>
+    a[part].every((value, axis) => Math.abs(value - (b[part][axis] ?? 0)) < MOVED),
+  );
+}
