@@ -4,11 +4,11 @@ import reactHooks from "eslint-plugin-react-hooks";
 import tseslint from "typescript-eslint";
 
 export default defineConfig(
-  globalIgnores([".claude", "dist", "playwright-report", "test-results"]),
+  globalIgnores([".claude", "**/dist", "playwright-report", "test-results"]),
   js.configs.recommended,
   tseslint.configs.strict,
   {
-    files: ["src/**/*.{ts,tsx}"],
+    files: ["{src,renderer-check}/**/*.{ts,tsx}"],
     extends: [reactHooks.configs.flat.recommended],
   },
   {

@@ -4,6 +4,6 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   plugins: [react()],
   test: {
-    include: ["src/**/*.test.{ts,tsx}", "eslint.config.test.ts"],
+    include: ["{src,renderer-check}/**/*.test.{ts,tsx}", "eslint.config.test.ts"],
   },
 });

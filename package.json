@@ -20,6 +20,7 @@
     "lint": "eslint . --max-warnings 0",
     "typecheck": "tsc --build",
     "test": "vitest run",
+    "renderer-check": "vite build renderer-check && vite preview renderer-check",
     "test:e2e": "playwright test"
   },
   "dependencies": {
