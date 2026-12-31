@@ -9,6 +9,11 @@ export default defineConfig({
   use: {
     baseURL: url,
     trace: "retain-on-failure",
+    // Machines with no GPU are slow, and automatic quality would change partway.
+    storageState: {
+      cookies: [],
+      origins: [{ origin: url, localStorage: [{ name: "quality", value: "low" }] }],
+    },
   },
   projects: [
     {

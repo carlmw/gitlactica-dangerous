@@ -4,6 +4,7 @@ import { buildSchedule, galaxyAt, screenTimeAt } from "../src/galaxy/schedule";
 import { datasets } from "../src/history/datasets";
 import { overviewOf } from "../src/scene/views";
 import { DAY, HOUR, settings } from "../src/settings";
+import { waitUntilDrawn } from "./drawn";
 
 const small = datasets.small.create();
 const schedule = buildSchedule(small, { speed: 6 * HOUR, skipsQuiet: true });
@@ -36,6 +37,7 @@ const SETTLES = { timeout: 10_000 };
 /** The picture once the camera is still, without the controls at the top and bottom. */
 async function galaxyPicture(page: Page) {
   const take = () => page.screenshot({ clip: { x: 0, y: 80, width: 1280, height: 480 } });
+  await waitUntilDrawn(page);
   let picture = await take();
   await expect
     .poll(async () => {

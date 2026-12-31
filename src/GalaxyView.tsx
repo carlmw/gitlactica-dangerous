@@ -7,6 +7,7 @@ import { Reading } from "./hud/Reading";
 import { Timeline } from "./hud/Timeline";
 import { openingGoal } from "./openingGoal";
 import { createPlayer } from "./player";
+import type { Quality } from "./quality";
 import type { CameraGoal } from "./scene/CameraRig";
 import { Scene } from "./scene/Scene";
 
@@ -15,10 +16,13 @@ type Props = {
   /** What to show first. Later changes to it are ignored. */
   opening: Address;
   addressBar: AddressBar;
+  quality: Quality;
+  /** Called when drawing takes too long. */
+  onSlow: () => void;
 };
 
 /** Give this a new key for each opening address, so that everything starts afresh. */
-export function GalaxyView({ history, opening, addressBar }: Props) {
+export function GalaxyView({ history, opening, addressBar, quality, onSlow }: Props) {
   const { datasetId } = opening;
   const [player] = useState(() => {
     const { speed, skipsQuiet, date } = opening;
@@ -47,6 +51,8 @@ export function GalaxyView({ history, opening, addressBar }: Props) {
       <Scene
         player={player}
         goal={goal}
+        quality={quality}
+        onSlow={onSlow}
         onSelect={(repoId) => setGoal({ kind: "planet", repoId })}
         onFollow={follow}
       />

@@ -4,6 +4,7 @@ import { layoutPlanets } from "../src/galaxy/layout";
 import { datasets } from "../src/history/datasets";
 import { overviewOf } from "../src/scene/views";
 import { DAY, HOUR, settings } from "../src/settings";
+import { waitUntilDrawn } from "./drawn";
 
 const typical = datasets.typical.create();
 const small = datasets.small.create();
@@ -35,6 +36,7 @@ const SETTLES = { timeout: 10_000 };
 
 /** Waits until two pictures in a row are the same, then returns one. */
 async function settledPicture(page: Page) {
+  await waitUntilDrawn(page);
   let picture = await page.screenshot();
   await expect
     .poll(async () => {
@@ -54,7 +56,7 @@ async function galaxyPicture(page: Page) {
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/");
-  await expect(page.locator("canvas")).toBeVisible();
+  await waitUntilDrawn(page);
 });
 
 test("plays and pauses", async ({ page }) => {
@@ -292,5 +294,31 @@ test.describe("ships", () => {
     await expect.poll(() => shownDate(page)).toBe(small.end);
     await expect(button(page, "Pause")).toBeVisible();
     await expect(button(page, "Play")).toBeVisible({ timeout: 10_000 });
+  });
+});
+
+test.describe("quality", () => {
+  test("can be changed by hand, and is remembered", async ({ page }) => {
+    await page.evaluate(() => window.localStorage.clear());
+    await page.reload();
+    const quality = page.getByLabel("Quality");
+    await expect(quality).toHaveValue("automatic");
+    await quality.selectOption("low");
+    await page.reload();
+    await expect(quality).toHaveValue("low");
+  });
+
+  test("both levels draw without errors, and look different", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    // A shader that doesn't compile is only reported here.
+    page.on("console", (message) => {
+      if (message.type() === "error") errors.push(message.text());
+    });
+    await page.goto("/?dataset=small&date=2026-03-10&planet=api");
+    const low = await galaxyPicture(page);
+    await page.getByLabel("Quality").selectOption("high");
+    await expect.poll(async () => (await galaxyPicture(page)).equals(low), { timeout: 20_000 }).toBe(false);
+    expect(errors).toEqual([]);
   });
 });
