@@ -16,7 +16,7 @@ A throwaway scene compared them, with 50 detailed planets, 100 ships, 30 beams a
 
 Use `WebGPURenderer`, with shaders in TSL.
 
-The spec also asks for a pass in Safari and Firefox, and for the scene to look right with the forced WebGL 2 fallback. Carl chose to go ahead on the Chrome frame rates alone, so those two conditions are not confirmed.
+The scene met the frame rate targets in Chrome and looked the same with WebGPU and with the forced WebGL 2 fallback. The spec also asks for a pass in Safari and Firefox. Carl chose to go ahead without those, so that condition is not confirmed.
 
 ## Results
 
@@ -33,10 +33,13 @@ Chrome 154 on a Mac with an Apple M2 Pro, 32 GB of memory and macOS 26.5.1 (25F8
 
 All three met both targets, with no errors or warnings. `WebGPURenderer` was the fastest at both loads, on either backend.
 
+### Visual comparison
+
+Carl compared WebGPU with the forced WebGL 2 fallback in Chrome on the same Mac. They looked the same.
+
 ### Not tested
 
-- Safari and Firefox.
-- Whether the scene looks the same with WebGPU and with the WebGL 2 fallback.
+Safari and Firefox.
 
 ## Consequences
 
