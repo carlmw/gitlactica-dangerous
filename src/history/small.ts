@@ -56,8 +56,10 @@ const rows: Row[] = [
   // One person, two repos, the same moment.
   [9, "11:30", "api", "ada", "Rename quay to berth", go(48, 48)],
   [9, "11:30", "web", "ada", "Rename quay to berth", ts(29, 29)],
+  // Takes Priya's ship away from web, so that the four below have to wait for it.
+  [9, "14:10", "api", "priya", "Explain the berth rules", other(26, 2)],
   [9, "16:05", "web", "tom", "Fix a typo on the home page", ts(1, 1)],
-  // Together these four pass 1,000 lines, but none does alone.
+  // Together these four pass 1,000 lines, but none does alone. They share a visit.
   [10, "13:00", "web", "priya", "Add the booking form", ts(310, 5), css(60, 0)],
   [10, "13:04", "web", "priya", "Add the booking calendar", ts(280, 12)],
   [10, "13:07", "web", "priya", "Add the booking summary", ts(190, 0), css(35, 4)],

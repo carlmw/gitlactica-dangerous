@@ -202,7 +202,7 @@ describe("the checks on paths notice", () => {
     const centre = schedule.positions.get(visit.repoId)!;
     expect(
       new Set(faults(({ position, phase }) => (phase === "orbit" ? { position: position.map(
-        (value, axis) => centre[axis]! + (value - centre[axis]!) * 0.85,
+        (value, axis) => centre[axis]! + ((value - centre[axis]!) * 3.3) / distance(position, centre),
       ) as Vector } : {}))),
     ).toContain("planet");
   });

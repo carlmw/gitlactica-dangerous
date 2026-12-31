@@ -38,7 +38,7 @@ test.each([
 
 // If you change a dataset on purpose, replace its hash with the one reported.
 test.each([
-  ["small", "8b5a2fbceeddfaab780a6dcdf45d36264a935b021b1a392635ba5000668b48e4"],
+  ["small", "ba3bfeb4730cebdfabd1b4a577ea30a9ba4d76a3e035a2805275ef1b1dc7fff0"],
   ["typical", "a5802e656171e8ddabbb11a7145021732ee7bd24000f153335710c94d2c23713"],
   ["stress", "6951bcd118374a91d9f122224508ab1b3c06706c125f77402d6fa47fccdb02d9"],
 ] as const)("the %s dataset never varies", async (id, hash) => {

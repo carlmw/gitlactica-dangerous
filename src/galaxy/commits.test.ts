@@ -23,8 +23,9 @@ const histories = Object.fromEntries(
   (["small", "typical", "stress"] as const).map((id) => [id, datasets[id].create()]),
 ) as Record<DatasetId, History>;
 
-const isLarge = ({ changes }: CommitEvent) =>
-  changes.reduce((sum, { added, removed }) => sum + added + removed, 0) > 1000;
+const linesIn = (commits: CommitEvent[]) =>
+  commits.flatMap(({ changes }) => changes).reduce((sum, { added, removed }) => sum + added + removed, 0);
+const isLarge = (commit: CommitEvent) => linesIn([commit]) > 1000;
 
 describe.each(cases)("$id at $speedId per second, skipping: $skipsQuiet", ({ id, speed, skipsQuiet }) => {
   const history = histories[id];
@@ -190,24 +191,22 @@ describe("the small dataset", () => {
     expect(actsAt).toBe(visit.burst.to);
   });
 
-  test("commits that pass 1,000 lines only together share a burst, with no bomb", () => {
-    const messages = [
-      "Add the booking form", "Add the booking calendar", "Add the booking summary", "Test the booking pages",
-    ];
-    // At this speed Priya's ship is still busy when they land, so they wait together.
-    const fast = buildSchedule(small, { speed: 7 * DAY, skipsQuiet: true });
-    const together = fast.ships
-      .flatMap(({ visits }) => visits)
-      .find(({ actions }) => actions.some(({ commit }) => commit.message === messages[0]))!;
-    expect(together.actions.map(({ commit }) => commit.message)).toEqual(expect.arrayContaining(messages));
-    expect(together.bombs).toEqual([]);
-
-    // At this one it is waiting in orbit, so it starts on the first at once.
-    const visits = visitsOf("priya").filter(({ actions }) =>
-      actions.some(({ commit }) => messages.includes(commit.message)),
-    );
-    expect(visits.map(({ actions, bombs }) => [actions.length, bombs.length])).toEqual([[1, 0], [3, 0]]);
-  });
+  test.each(cases.filter(({ id }) => id === "small"))(
+    "several commits in one visit pass 1,000 lines only together, with no bomb, at $speedId, skipping: $skipsQuiet",
+    ({ speed, skipsQuiet }) => {
+      const messages = [
+        "Add the booking form", "Add the booking calendar", "Add the booking summary", "Test the booking pages",
+      ];
+      const visits = buildSchedule(small, { speed, skipsQuiet }).ships.flatMap(({ visits }) => visits);
+      const together = visits.find(({ actions }) => actions.some(({ commit }) => commit.message === messages[0]))!;
+      const booking = together.actions.filter(({ commit }) => messages.includes(commit.message));
+      expect(booking.map(({ commit }) => commit.message)).toEqual(messages);
+      expect(linesIn(booking.map(({ commit }) => commit))).toBeGreaterThan(1000);
+      expect(booking.some(({ commit }) => isLarge(commit))).toBe(false);
+      expect(together.bombs).toEqual([]);
+      expect(new Set(together.actions.map(({ actsAt }) => actsAt))).toEqual(new Set([together.burst.from]));
+    },
+  );
 
   test("the first ship reaches a new repo only once it exists", () => {
     const { departs } = visitWith("Initial commit");
