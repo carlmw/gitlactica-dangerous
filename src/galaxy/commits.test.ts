@@ -26,41 +26,18 @@ const histories = Object.fromEntries(
 const isLarge = ({ changes }: CommitEvent) =>
   changes.reduce((sum, { added, removed }) => sum + added + removed, 0) > 1000;
 
-/**
- * One person can commit to so many repos at one moment that no pace could fit
- * them in 20 seconds. This gives those commits, with how long they have to take.
- */
-function impossible({ events }: History) {
-  const moments = Map.groupBy(events, ({ authorId, time }) => `${authorId} ${time}`);
-  return new Map(
-    [...moments.values()].flatMap((commits) => {
-      const planets = new Set(commits.map(({ repoId }) => repoId)).size;
-      const needed = planets * (TRIP + BURST) + commits.filter(isLarge).length * BOMB - BURST;
-      return needed > LIMIT ? commits.map(({ id }) => [id, needed] as const) : [];
-    }),
-  );
-}
-
-test("only one moment in the datasets has too many commits to fit in 20 seconds", () => {
-  const sizes = Object.values(histories).map((history) => impossible(history).size);
-  expect(sizes).toEqual([0, 6, 0]);
-});
-
 describe.each(cases)("$id at $speedId per second, skipping: $skipsQuiet", ({ id, speed, skipsQuiet }) => {
   const history = histories[id];
   const schedule = buildSchedule(history, { speed, skipsQuiet });
 
   test("every commit is acted out once, in time, by its author's ship at the right planet", () => {
     const seen = new Map<string, number>();
-    const exceptions = impossible(history);
     const problems: string[] = [];
-    let late = 0;
     for (const ship of schedule.ships) {
       for (const { repoId, actions } of ship.visits) {
         for (const { commit, actsAt } of actions) {
           seen.set(commit.id, (seen.get(commit.id) ?? 0) + 1);
           const delay = actsAt - screenTimeAt(schedule, commit.time);
-          if (delay > LIMIT + CLOSE) late++;
           const drawn = shipAt(ship, actsAt + CLOSE);
           if (
             commit.authorId !== ship.person.id ||
@@ -69,7 +46,7 @@ describe.each(cases)("$id at $speedId per second, skipping: $skipsQuiet", ({ id,
             drawn.repoId !== repoId ||
             !drawn.visit?.actions.some((action) => action.commit === commit) ||
             delay < -CLOSE ||
-            delay > (exceptions.get(commit.id) ?? LIMIT) + CLOSE ||
+            delay > LIMIT + CLOSE ||
             dateAt(schedule, actsAt + CLOSE) < commit.time
           ) {
             problems.push(`${commit.id} after ${delay}`);
@@ -78,8 +55,6 @@ describe.each(cases)("$id at $speedId per second, skipping: $skipsQuiet", ({ id,
       }
     }
     expect(problems).toEqual([]);
-    // The fifth and sixth of the six repos that the bot commits to at one moment.
-    expect(late).toBe(id === "typical" ? 2 : 0);
     expect([...seen.values()].every((count) => count === 1)).toBe(true);
     expect([...seen.keys()].sort()).toEqual(history.events.map((event) => event.id).sort());
     expect(schedule.actions.map(({ commit }) => commit)).toEqual(history.events);
@@ -119,7 +94,6 @@ describe.each(cases)("$id at $speedId per second, skipping: $skipsQuiet", ({ id,
 
   test("the date slows only when a ship would otherwise fall too far behind", () => {
     const actionsByDate = Map.groupBy(schedule.actions, ({ commit }) => commit.time);
-    const exceptions = impossible(history);
     for (const { fromDate, toDate, fromTime, toTime, isSkipped } of schedule.timeMap.segments) {
       const gap = toDate - fromDate;
       const seconds = toTime - fromTime;
@@ -129,9 +103,9 @@ describe.each(cases)("$id at $speedId per second, skipping: $skipsQuiet", ({ id,
       }
       expect(isSkipped && (!skipsQuiet || gap <= 2 * HOUR)).toBe(false);
       if (seconds <= (isSkipped ? 3 : gap / speed) + CLOSE) continue;
-      // It ends with a commit that only just makes it, or can't.
+      // It ends with a commit that only just makes it.
       const atLimit = (actionsByDate.get(toDate) ?? []).filter(
-        ({ commit, landsAt, actsAt }) => exceptions.has(commit.id) || actsAt - landsAt > LIMIT - CLOSE,
+        ({ landsAt, actsAt }) => actsAt - landsAt > LIMIT - CLOSE,
       );
       // Or one that waited so that its bomb wouldn't hold up older commits.
       const bombs = (actionsByDate.get(toDate) ?? []).filter(({ isBomb }) => isBomb);
@@ -163,6 +137,19 @@ describe.each(cases)("$id at $speedId per second, skipping: $skipsQuiet", ({ id,
       expect(waitingAt(schedule, time)).toEqual(new Set(expected.map(({ commit }) => commit.id)));
     }
   });
+});
+
+test("slowing is rare on the typical dataset at the default speed", () => {
+  const { defaultSpeed: speed } = settings.playback;
+  const { timeMap, duration } = buildSchedule(histories.typical, { speed, skipsQuiet: true });
+  const slowed = timeMap.segments
+    .filter(({ fromDate, toDate }) => toDate > fromDate)
+    .map(({ fromDate, toDate, fromTime, toTime, isSkipped }) =>
+      toTime - fromTime - (isSkipped ? 3 : (toDate - fromDate) / speed),
+    )
+    .filter((seconds) => seconds > CLOSE);
+  expect(slowed.length).toBeLessThanOrEqual(3);
+  expect(slowed.reduce((sum, seconds) => sum + seconds, 0) / duration).toBeLessThan(0.01);
 });
 
 describe("the small dataset", () => {

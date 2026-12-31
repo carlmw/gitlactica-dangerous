@@ -39,8 +39,8 @@ test.each([
 // If you change a dataset on purpose, replace its hash with the one reported.
 test.each([
   ["small", "8b5a2fbceeddfaab780a6dcdf45d36264a935b021b1a392635ba5000668b48e4"],
-  ["typical", "9534523e2fe45dc77fc950734342bc47fad2ebe213c0bcab22b5c0f8bc66ea4d"],
-  ["stress", "78098f01e978ce4b6b5473827221e81a2ee197c04c93a30aebc2c3b801163cbd"],
+  ["typical", "a5802e656171e8ddabbb11a7145021732ee7bd24000f153335710c94d2c23713"],
+  ["stress", "6951bcd118374a91d9f122224508ab1b3c06706c125f77402d6fa47fccdb02d9"],
 ] as const)("the %s dataset never varies", async (id, hash) => {
   expect(await sha256(datasets[id].create())).toBe(hash);
 });
@@ -212,6 +212,35 @@ describe.each([
     });
     const average = shares.reduce((sum, share) => sum + share, 0) / shares.length;
     expect(average).toBeGreaterThan(0.4);
+  });
+
+  test("people and bots do most of their work in three repos or fewer", () => {
+    for (const { id } of history.people) {
+      const commits = commitsBy(id);
+      if (commits.length < 30) continue;
+      const counts = history.repos
+        .map((repo) => commits.filter((event) => event.repoId === repo.id).length)
+        .sort((a, b) => b - a);
+      expect(counts.slice(0, 3).reduce((sum, count) => sum + count, 0) / commits.length).toBeGreaterThan(0.85);
+      // But nobody stays at one planet the whole time.
+      expect(counts[1]).toBeGreaterThan(0);
+    }
+  });
+
+  test("nobody commits to more than two repos at one moment", () => {
+    const repos = Map.groupBy(history.events, ({ authorId, time }) => `${authorId} ${time}`);
+    for (const commits of repos.values()) {
+      expect(new Set(commits.map(({ repoId }) => repoId)).size).toBeLessThanOrEqual(2);
+    }
+  });
+
+  test("bots start at different times, on weekdays", () => {
+    for (const { id } of history.people.filter((person) => person.kind === "bot")) {
+      const times = commitsBy(id).map(({ time }) => time);
+      const starts = times.filter((time, i) => i === 0 || time - times[i - 1]! > HOUR);
+      expect(new Set(starts.map((time) => time % DAY)).size).toBeGreaterThan(starts.length * 0.9);
+      expect(times.some((time) => [0, 6].includes(new Date(time).getUTCDay()))).toBe(false);
+    }
   });
 
   test("most commits are small and a few are huge", () => {

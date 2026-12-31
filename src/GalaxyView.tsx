@@ -3,6 +3,7 @@ import type { Address } from "./address";
 import type { AddressBar } from "./addressBar";
 import type { History } from "./history/types";
 import { FollowControl } from "./hud/FollowControl";
+import { Reading } from "./hud/Reading";
 import { Timeline } from "./hud/Timeline";
 import { openingGoal } from "./openingGoal";
 import { createPlayer } from "./player";
@@ -61,6 +62,7 @@ export function GalaxyView({ history, opening, addressBar }: Props) {
         />
         <output>{focused ? `Looking at ${focused.name}` : ""}</output>
       </div>
+      <Reading player={player} repoId={planetId} personId={followedId} />
       <Timeline player={player} />
     </>
   );

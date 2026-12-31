@@ -60,6 +60,7 @@ test("clicking a ship follows it", async ({ page }) => {
   const { x, y } = shipOnScreen(page, "tom");
   await page.mouse.click(x, y);
   await expect(following(page)).toHaveValue("tom");
+  await expect(page.getByRole("heading", { name: "Tom Okafor" })).toBeVisible();
 });
 
 test("a copied address follows the same person", async ({ page, context }) => {
@@ -89,7 +90,7 @@ test("dragging moves the camera without stopping following, and a button goes ba
 
 test("says when the followed ship isn't there", async ({ page }) => {
   await page.goto("/?dataset=small");
-  const sign = page.getByText("Not in the galaxy right now");
+  const sign = page.locator(".follow").getByText("Outside the galaxy");
   await expect(sign).toBeVisible();
   await page.getByRole("slider", { name: "Date" }).press("End");
   await expect(sign).toBeHidden();

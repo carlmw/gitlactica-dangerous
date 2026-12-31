@@ -1,9 +1,10 @@
 import { useFrame, useThree } from "@react-three/fiber";
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { type RefObject, useLayoutEffect, useMemo, useRef } from "react";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import type { Player } from "../player";
 import { settings } from "../settings";
 import { createCameraMotion } from "./cameraMotion";
+import type { ShipPose } from "./shipPoses";
 import { overviewOf, type View } from "./views";
 
 /** What the camera should go to. A new object starts a new flight. */
@@ -14,13 +15,18 @@ export type CameraGoal = {
   personId?: string;
 };
 
-type Props = { player: Player; goal: CameraGoal };
+type Props = {
+  player: Player;
+  /** Where the ships were drawn this frame. */
+  posesRef: RefObject<Map<string, ShipPose>>;
+  goal: CameraGoal;
+};
 
 /**
  * Orbits, pans and zooms by hand, and otherwise goes where `createCameraMotion`
  * says. It runs on real time, so it works while the timeline is paused.
  */
-export function CameraRig({ player, goal }: Props) {
+export function CameraRig({ player, posesRef, goal }: Props) {
   const { positions } = player.getSchedule();
   const camera = useThree((state) => state.camera);
   const canvas = useThree((state) => state.gl.domElement);
@@ -54,6 +60,7 @@ export function CameraRig({ player, goal }: Props) {
     const view = motion.update({
       view: current(),
       ships: player.getGalaxy().ships,
+      poses: posesRef.current,
       schedule: player.getSchedule(),
       aspect,
       seconds,

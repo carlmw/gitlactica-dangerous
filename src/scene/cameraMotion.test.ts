@@ -40,6 +40,7 @@ function placeInShot(view: View, aspect: number, point: Vector) {
 function follow(personId: string, aspect = 16 / 9, on = schedule) {
   const motion = createCameraMotion(on.positions);
   motion.goTo({ repoId: null, personId });
+  const drawShips = createShipPoses();
   let current = on;
   let view: View = { position: [0, 0, 1], target: [0, 0, 0] };
   return {
@@ -56,10 +57,12 @@ function follow(personId: string, aspect = 16 / 9, on = schedule) {
     frame(time: number, seconds: number) {
       const plan = current.ships.find(({ person }) => person.id === personId)!;
       const ship = shipAt(plan, time);
-      const next = motion.update({ view, ships: ship ? [ship] : [], schedule: current, aspect, seconds });
+      const ships = ship ? [ship] : [];
+      const poses = drawShips(ships, current, seconds);
+      const next = motion.update({ view, ships, poses, schedule: current, aspect, seconds });
       if (next) view = next;
       motion.settled(view);
-      return { ship, isMoved: next !== null };
+      return { ship, drawn: poses.get(personId)?.position.toArray(), isMoved: next !== null };
     },
   };
 }
@@ -203,16 +206,13 @@ test.each(shapes)("a new schedule keeps the ship in shot as it moves, on a %s sc
   const slow = buildSchedule(small, { speed: HOUR, skipsQuiet: false });
   const time = timeIn("orbit");
   const camera = followFrom(time, aspect);
-  const poses = createShipPoses();
-  poses([shipAt(ada, time)!], schedule, 0.016);
   camera.use(slow);
   const { stays } = slow.ships.find(({ person }) => person.id === "ada")!;
   const elsewhere = stays.find(({ repoId }) => repoId === "web")!.from + 1;
   expect(shipAt(ada, time)!.repoId).toBe("api");
   for (let frame = 0; frame < 60; frame++) {
-    const { ship } = camera.frame(elsewhere, 1 / 60);
-    const drawn = poses([ship!], slow, 1 / 60).get("ada")!;
-    expect(placeInShot(camera.view, aspect, drawn.position.toArray())).toBeLessThan(0.8);
+    const { drawn } = camera.frame(elsewhere, 1 / 60);
+    expect(placeInShot(camera.view, aspect, drawn!)).toBeLessThan(0.8);
   }
 });
 
@@ -281,7 +281,7 @@ test("focusing on a planet looks at it, whatever the ships do", () => {
 
 test("a flight that takes no time is a cut", () => {
   const motion = createCameraMotion(schedule.positions, 0);
-  const frame = { ships: [], schedule, aspect: 1, seconds: 0 };
+  const frame = { ships: [], poses: new Map(), schedule, aspect: 1, seconds: 0 };
   const first = motion.update({ ...frame, view: { position: [0, 0, 1], target: [0, 0, 0] } })!;
   motion.settled(first);
   motion.goTo({ repoId: "web" });
@@ -302,7 +302,8 @@ test("following anyone, or nobody, gives the same dates and the same galaxy", ()
       const galaxy = player.getGalaxy();
       const before = structuredClone(galaxy);
       const { ships } = galaxy;
-      view = motion.update({ view, ships, schedule: player.getSchedule(), aspect: 1, seconds: 1 / 20 }) ?? view;
+      const poses = createShipPoses()(ships, player.getSchedule(), 1 / 20);
+      view = motion.update({ view, ships, poses, schedule: player.getSchedule(), aspect: 1, seconds: 1 / 20 }) ?? view;
       motion.settled(view);
       expect(player.getGalaxy()).toEqual(before);
       seen.push(player.getPlayback().screenTime, before);

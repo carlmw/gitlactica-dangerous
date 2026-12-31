@@ -1,4 +1,5 @@
 import type { History, Repo } from "../history/types";
+import { drawnSizeAt, type Growth, growthOf } from "./drawnSize";
 import { factsAt } from "./facts";
 import { layoutPlanets, type Vector } from "./layout";
 import { drawnRadius } from "./radius";
@@ -34,6 +35,8 @@ export type Schedule = {
   ships: ShipSchedule[];
   /** When each commit lands and is acted out, in the history's order. */
   actions: Action[];
+  /** How each planet's drawn size changes, by repo id. */
+  growth: Map<string, Growth>;
 };
 
 /** Everything the scene draws at one moment. */
@@ -50,6 +53,7 @@ export type Planet = {
   position: Vector;
   /** Lines of code. */
   trueSize: number;
+  /** Follows the drawn size, which catches up with the true size as beams play. */
   radius: number;
 };
 
@@ -63,7 +67,16 @@ export function buildSchedule(history: History, settings: ScheduleSettings): Sch
   }
   const { stretches, ships, actions } = planVisits(history, settings);
   const timeMap = createTimeMap(history.start, stretches);
-  return { history, settings, duration: timeMap.duration, timeMap, positions, ships: addStays(ships, positions), actions };
+  return {
+    history,
+    settings,
+    duration: timeMap.duration,
+    timeMap,
+    positions,
+    ships: addStays(ships, positions),
+    actions,
+    growth: growthOf(history.repos, actions),
+  };
 }
 
 export function dateAt({ timeMap }: Schedule, screenTime: number) {
@@ -98,7 +111,7 @@ export function waitingAt(schedule: Schedule, screenTime: number): Set<string> {
 }
 
 export function galaxyAt(schedule: Schedule, screenTime: number): Galaxy {
-  const { history, positions } = schedule;
+  const { history, positions, growth } = schedule;
   const date = dateAt(schedule, screenTime);
   const { trueSizes } = factsAt(history, date);
   return {
@@ -106,8 +119,9 @@ export function galaxyAt(schedule: Schedule, screenTime: number): Galaxy {
     planets: history.repos.flatMap((repo) => {
       const trueSize = trueSizes.get(repo.id);
       const position = positions.get(repo.id);
-      if (trueSize === undefined || !position) return [];
-      return [{ repo, position, trueSize, radius: drawnRadius(trueSize) }];
+      const change = growth.get(repo.id);
+      if (trueSize === undefined || !position || !change) return [];
+      return [{ repo, position, trueSize, radius: drawnRadius(drawnSizeAt(change, screenTime)) }];
     }),
     ships: schedule.ships.flatMap((ship) => shipAt(ship, screenTime) ?? []),
   };

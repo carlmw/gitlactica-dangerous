@@ -85,7 +85,12 @@ describe.each(cases)("$id at $speedId per second, skipping: $skipsQuiet", ({ id,
         // very same screen time a schedule built afresh gives the very same galaxy.
         expect(Math.abs(screenTime - screenTimeAt(schedule, date))).toBeLessThan(1e-6);
         expect(galaxy).toEqual(galaxyAt(fresh, screenTime));
-        expect(galaxy.planets).toEqual(jumped.planets);
+        expect(galaxy.planets.map((planet) => ({ ...planet, radius: 0 }))).toEqual(
+          jumped.planets.map((planet) => ({ ...planet, radius: 0 })),
+        );
+        galaxy.planets.forEach(({ radius }, i) => {
+          expect(Math.abs(radius - jumped.planets[i]!.radius)).toBeLessThan(0.001);
+        });
         expect(galaxy.ships.map(({ person }) => person.id)).toEqual(jumped.ships.map(({ person }) => person.id));
         galaxy.ships.forEach(({ position }, i) => {
           const other = jumped.ships[i]!.position;

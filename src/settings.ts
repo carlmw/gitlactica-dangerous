@@ -68,6 +68,43 @@ export const settings = {
     /** How many times longer a ship is drawn halfway through a jump. */
     jumpStretch: 7,
   },
+  beams: {
+    /** How many languages a burst shows before it groups the rest. */
+    languages: 3,
+    /** For one language going one way, on a log scale of its lines. */
+    minWidth: 0.02,
+    maxWidth: 0.07,
+    minParticles: 3,
+    maxParticles: 24,
+    /** This many lines or more get the widest beam and the most particles. */
+    maxLines: 2000,
+    /** The share of a burst that each particle takes to cross. */
+    travelShare: 0.35,
+    /** The size of a particle, as a multiple of the beam's width. */
+    particleSize: 1.8,
+    /** How many times longer than wide a particle is. */
+    particleLength: 3,
+    /** The space between added and removed code where they meet the planet. */
+    gap: 0.12,
+    /** How much closer together beams are at the ship: 0 is a single point. */
+    shipSpread: 0.35,
+    /** Glows around the code to show which way it goes. */
+    addedColour: "#3fb950",
+    removedColour: "#f85149",
+    /** How much wider the glow is than the beams in it, and how solid. */
+    glowWidth: 0.05,
+    glowOpacity: 0.3,
+    bomb: {
+      radius: 0.24,
+      /** How far its ring spreads. */
+      ringRadius: 1.5,
+      /** The width of its trail, as a share of its own. */
+      trailWidth: 0.6,
+      /** When it sets off and when it lands, as shares of its time. */
+      gatherShare: 0.25,
+      landShare: 0.6,
+    },
+  },
   orbits: {
     /** Orbits fill the space from just outside the largest planet. */
     innermost: 3.8,
@@ -125,5 +162,44 @@ export const settings = {
       /** How many times faster the camera turns to a ship than it flies to it. */
       lead: 2,
     },
+  },
+  reading: {
+    /** The least screen time between updates to the text during playback. */
+    updateSeconds: 0.25,
+    /** How many commits the list shows, and the details of a planet or ship. */
+    listCommits: 20,
+    detailCommits: 5,
+    /** Longer first lines of commit messages are cut short. */
+    messageLength: 120,
+    /** How many of a commit's languages are named. */
+    languages: 3,
+    /**
+     * The panels start open on screens at least this wide, in pixels. Change it in
+     * reading.css too.
+     */
+    openFrom: 1000,
+  },
+  labels: {
+    mostPlanets: 14,
+    mostShips: 10,
+    /** Ships further from the camera than this have no label. */
+    shipDistance: 45,
+    /**
+     * How much closer a labelled thing counts as being, from 0 to 1. This stops
+     * labels swapping back and forth between things about as far away.
+     */
+    keep: 0.25,
+    /** The size of each label, in pixels. */
+    height: 22,
+    mostWidth: 200,
+    padding: 8,
+    /** The least space between labels, and from a label to its planet or ship. */
+    gap: 4,
+    shipGap: 14,
+    /** Space at the top and bottom of the screen kept for the controls. */
+    top: 72,
+    bottom: 130,
+    /** How long a label takes to appear or go. */
+    fadeSeconds: 0.2,
   },
 };

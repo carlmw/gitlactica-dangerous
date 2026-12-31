@@ -34,13 +34,15 @@ test("opens following the viewer, and says that their ship isn't there yet", () 
   expect(html.replaceAll("<!-- -->", "")).toContain("<label>Following <select>");
   expect(html).toContain('<option value="ada" selected="">Ada Moreno (you)</option>');
   expect(html).toContain(">Return to ship</button>");
-  expect(html).toContain("Not in the galaxy right now");
+  expect(html).toContain("Outside the galaxy");
 });
 
 test("opens following the person in the address, by name if they have no login", () => {
   const html = renderToString(<App search="?dataset=small&date=2026-03-05&ship=tom" />);
   expect(html).toContain('<option value="tom" selected="">Tom Okafor</option>');
-  expect(html).not.toContain("Not in the galaxy right now");
+  expect(html).toContain("<h2>Tom Okafor</h2>");
+  expect(html).not.toContain("<h2>harbour/api</h2>");
+  expect(html).not.toContain("Outside the galaxy");
 });
 
 test("opens following nobody", () => {
@@ -48,7 +50,8 @@ test("opens following nobody", () => {
     const html = renderToString(<App search={search} />);
     expect(html).toContain('<option value="" selected="">Nobody</option>');
     expect(html).not.toContain("Return to ship");
-    expect(html).not.toContain("Not in the galaxy right now");
+    expect(html.includes("<h2>harbour/api</h2>")).toBe(search.includes("planet"));
+    expect(html).not.toContain("Outside the galaxy");
   }
 });
 

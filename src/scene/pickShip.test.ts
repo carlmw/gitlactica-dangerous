@@ -1,4 +1,4 @@
-import { PerspectiveCamera } from "three";
+import { PerspectiveCamera, Vector3 } from "three";
 import { expect, test } from "vitest";
 import type { Vector } from "../galaxy/layout";
 import { settings } from "../settings";
@@ -13,10 +13,10 @@ const size = { width: 1000, height: 1000 };
 /** At the middle's distance, this many pixels make one unit. */
 const PIXELS = 25;
 
-const ship = (id: string, position: Vector) => ({ person: { id }, position });
+const ship = (id: string, position: Vector) => [id, { position: new Vector3(...position) }] as const;
 const planet = (position: Vector, radius: number) => ({ position, radius });
 const pick = (x: number, y: number, ships: ReturnType<typeof ship>[], planets: ReturnType<typeof planet>[] = []) =>
-  pickShip({ x: (x * PIXELS) / 500, y: (y * PIXELS) / 500 }, { ships, planets }, camera, size);
+  pickShip({ x: (x * PIXELS) / 500, y: (y * PIXELS) / 500 }, new Map(ships), planets, camera, size);
 
 const near = (settings.camera.shipClickPixels - 1) / PIXELS;
 const far = (settings.camera.shipClickPixels + 1) / PIXELS;

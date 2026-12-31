@@ -1,3 +1,4 @@
+import type { Vector3 } from "three";
 import type { Vector } from "../galaxy/layout";
 import type { Ship } from "../galaxy/ships";
 import { settings } from "../settings";
@@ -9,6 +10,8 @@ type Frame = {
   /** Where the camera is now. */
   view: View;
   ships: Ship[];
+  /** Where each ship is drawn, by person id. */
+  poses: Map<string, { position: Vector3 }>;
   /** Anything that is replaced when the schedule is. */
   schedule: object;
   /** The width of the canvas divided by its height. */
@@ -19,9 +22,10 @@ type Frame = {
 
 /**
  * `length` 0 is a cut. `lead` is how many times faster the camera turns than it
- * moves, so that it can find a ship before it gets there.
+ * moves, so that it can find a ship before it gets there. If it `rides` along with
+ * the ship, `from` is measured from where the ship is drawn.
  */
-type Flight = { from: View; seconds: number; length: number; lead: number };
+type Flight = { from: View; seconds: number; length: number; lead: number; rides: boolean };
 
 /** The least a view changes by when someone moves the camera. */
 const MOVED = 1e-5;
@@ -49,8 +53,11 @@ export function createCameraMotion(
   /** Kept through a goal, so that the camera never swings round. */
   let start: View = { position: [0, 0, 1], target: [0, 0, 0] };
 
-  function viewOf(ship: Ship | undefined, aspect: number): View {
-    if (ship) return followView(ship, positions, turnOf(start), aspect);
+  function viewOf(ship: Ship | undefined, drawnAt: Vector, aspect: number): View {
+    if (ship) {
+      const view = followView(ship, positions, turnOf(start), aspect);
+      return moveView(moveView(view, ship.position, -1), drawnAt, 1);
+    }
     const planet = goal.repoId === null ? undefined : positions.get(goal.repoId);
     // A followed ship that isn't in the galaxy will come from outside it.
     return planet ? focusOn(planet, start, aspect) : overviewOf([...positions.values()], aspect);
@@ -63,7 +70,7 @@ export function createCameraMotion(
     },
 
     /** Gives the new view, or null to leave the camera as it is. */
-    update({ view, ships, schedule: current, aspect, seconds }: Frame): View | null {
+    update({ view, ships, poses, schedule: current, aspect, seconds }: Frame): View | null {
       if (left && !isSame(left, view)) isByHand = true;
       if (nextGoal?.personId !== undefined && nextGoal.personId === goal.personId && !isByHand) {
         nextGoal = null; // It is already with this ship, or on its way.
@@ -73,8 +80,10 @@ export function createCameraMotion(
       nextGoal = null;
       const ship = ships.find(({ person }) => person.id === goal.personId);
       const isThere = ship !== undefined;
+      const pose = ship && poses.get(ship.person.id);
+      const drawnAt: Vector = pose?.position.toArray() ?? ship?.position ?? [0, 0, 0];
       const fly = (length: number, lead = 1) => {
-        flight = { from: view, seconds: 0, length, lead };
+        flight = { from: view, seconds: 0, length, lead, rides: false };
       };
       const shipLead = isThere ? settings.camera.follow.lead : 1;
 
@@ -88,8 +97,9 @@ export function createCameraMotion(
       } else if (isThere !== wasThere) {
         fly(flightSeconds, shipLead);
       } else if (isThere && current !== schedule) {
-        // Ships take this long to move to their new places, so this keeps up.
-        fly(settings.ships.blendSeconds);
+        // The ship moves to its new place in this time, and the camera goes with it.
+        const from = moveView(view, drawnAt, -1);
+        flight = { from, seconds: 0, length: settings.ships.blendSeconds, lead: 1, rides: true };
       } else if (flight) {
         flight.seconds += seconds;
       }
@@ -98,9 +108,10 @@ export function createCameraMotion(
       schedule = current;
 
       if (isByHand) return null;
-      const to = viewOf(ship, aspect);
+      const to = viewOf(ship, drawnAt, aspect);
       if (!flight) return to;
-      const { from, length, lead } = flight;
+      const { length, lead, rides } = flight;
+      const from = rides ? moveView(flight.from, drawnAt, 1) : flight.from;
       const progress = length === 0 ? 1 : flight.seconds / length;
       if (progress >= 1) flight = null;
       return {
@@ -113,6 +124,15 @@ export function createCameraMotion(
       left = view;
     },
   };
+}
+
+function moveView({ position, target }: View, by: Vector, amount: number): View {
+  const move = (point: Vector): Vector => [
+    point[0] + by[0] * amount,
+    point[1] + by[1] * amount,
+    point[2] + by[2] * amount,
+  ];
+  return { position: move(position), target: move(target) };
 }
 
 function isSame(a: View, b: View) {

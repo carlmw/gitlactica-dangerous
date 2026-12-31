@@ -40,7 +40,7 @@ export function FollowControl({ player, followedId, onFollow, onStop }: Props) {
           Return to ship
         </button>
       )}
-      {isAway && <span>Not in the galaxy right now</span>}
+      {isAway && <span>Outside the galaxy</span>}
     </div>
   );
 }
