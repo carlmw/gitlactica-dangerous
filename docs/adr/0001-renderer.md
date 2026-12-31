@@ -20,7 +20,7 @@ The spec also asks for a pass in Safari and Firefox, and for the scene to look r
 
 ## Results
 
-Chrome 154 on a Mac with an M2 Pro, on a 120 Hz display. Drawn at 2880 × 1620, pixel ratio 2. The Mac's model and macOS version weren't recorded.
+Chrome 154 on a Mac with an Apple M2 Pro, 32 GB of memory and macOS 26.5.1 (25F80), on a 120 Hz display. Drawn at 2880 × 1620, pixel ratio 2.
 
 | Load | Target fps | Renderer | Average fps | Median ms | 95th ms | 99th ms | JavaScript ms, median / 95th |
 |---|---|---|---|---|---|---|---|
