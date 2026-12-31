@@ -16,11 +16,15 @@ const example: Address = {
   speed: DAY,
   skipsQuiet: false,
   planetId: "web",
+  followedId: null,
 };
 
 test("an address is readable", () => {
   expect(formatAddress(example)).toBe(
-    "?dataset=small&date=2026-03-06T14:22:05.007Z&speed=1d&skip=off&planet=web",
+    "?dataset=small&date=2026-03-06T14:22:05.007Z&speed=1d&skip=off&planet=web&follow=off",
+  );
+  expect(formatAddress({ ...defaults, followedId: "tom" })).toBe(
+    "?dataset=typical&speed=6h&skip=on&ship=tom",
   );
 });
 
@@ -35,6 +39,14 @@ test("an address gives back exactly what it was made from", () => {
   expect(parseAddress(formatAddress(odd))).toEqual(odd);
 });
 
+test("following nobody, someone, and not saying are all different", () => {
+  // "off" and "none" could be someone's id.
+  for (const followedId of [undefined, null, "tom", "off", "none", "a&b=c #?/é+%"]) {
+    const { followedId: read } = parseAddress(formatAddress({ ...defaults, followedId }));
+    expect(read).toBe(followedId);
+  }
+});
+
 test("anything missing gets its default", () => {
   expect(parseAddress("")).toEqual(defaults);
   expect(parseAddress("?speed=1w")).toEqual({ ...defaults, speed: 7 * DAY });
@@ -43,7 +55,7 @@ test("anything missing gets its default", () => {
 test.each([
   ["?dataset=huge"],
   ["?dataset=toString"],
-  ["?dataset=&date=&speed=&skip=&planet="],
+  ["?dataset=&date=&speed=&skip=&planet=&ship=&follow="],
   ["?date=yesterday"],
   ["?date=2026-02-30"],
   ["?date=2026-13-01T00:00:00.000Z"],
@@ -53,13 +65,14 @@ test.each([
   ["?speed=-1h"],
   ["?skip=maybe"],
   ["?%E0%A4%A=%&&&=="],
-  ["?ship=someone"],
+  ["?follow=maybe"],
+  ["?pilot=someone"],
 ])("%s falls back to the defaults", (search) => {
   expect(parseAddress(search)).toEqual(defaults);
 });
 
 test("one bad value doesn't affect the others", () => {
-  expect(parseAddress("?dataset=small&date=never&speed=1d&skip=off&planet=web")).toEqual({
+  expect(parseAddress("?dataset=small&date=never&speed=1d&skip=off&planet=web&follow=off")).toEqual({
     ...example,
     date: null,
   });

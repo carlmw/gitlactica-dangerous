@@ -52,7 +52,7 @@ function vectorBetween(from: Vector, to: Vector, share: number): Vector {
 }
 
 /** How far back the camera has to be for a sphere to fit in the narrower direction. */
-function distanceToFit(radius: number, aspect: number) {
+export function distanceToFit(radius: number, aspect: number) {
   const { fieldOfView, margin } = settings.camera;
   const halfHeight = Math.tan((fieldOfView * Math.PI) / 360);
   return (radius * margin) / Math.sin(Math.atan(halfHeight * Math.min(aspect, 1)));

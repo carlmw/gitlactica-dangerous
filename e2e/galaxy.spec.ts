@@ -210,6 +210,8 @@ test("clicking a planet focuses it, and Overview goes back", async ({ page }) =>
 });
 
 test("a planet can't be clicked before its repo is created", async ({ page }) => {
+  // The camera would move to a ship once there was one.
+  await page.goto("/?follow=off");
   await settledPicture(page);
   const { x, y } = onScreen(page, "lantern/admin");
   await page.mouse.click(x, y);

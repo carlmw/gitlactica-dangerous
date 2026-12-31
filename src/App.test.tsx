@@ -29,6 +29,32 @@ test("opens at the moment and view in the address", () => {
   expect(html).toContain("Looking at harbour/web");
 });
 
+test("opens following the viewer, and says that their ship isn't there yet", () => {
+  const html = renderToString(<App search="?dataset=small" />);
+  expect(html.replaceAll("<!-- -->", "")).toContain("<label>Following <select>");
+  expect(html).toContain('<option value="ada" selected="">Ada Moreno (you)</option>');
+  expect(html).toContain(">Return to ship</button>");
+  expect(html).toContain("Outside the galaxy");
+});
+
+test("opens following the person in the address, by name if they have no login", () => {
+  const html = renderToString(<App search="?dataset=small&date=2026-03-05&ship=tom" />);
+  expect(html).toContain('<option value="tom" selected="">Tom Okafor</option>');
+  expect(html).toContain("<h2>Tom Okafor</h2>");
+  expect(html).not.toContain("<h2>harbour/api</h2>");
+  expect(html).not.toContain("Outside the galaxy");
+});
+
+test("opens following nobody", () => {
+  for (const search of ["?dataset=small&follow=off", "?dataset=small&planet=api"]) {
+    const html = renderToString(<App search={search} />);
+    expect(html).toContain('<option value="" selected="">Nobody</option>');
+    expect(html).not.toContain("Return to ship");
+    expect(html.includes("<h2>harbour/api</h2>")).toBe(search.includes("planet"));
+    expect(html).not.toContain("Outside the galaxy");
+  }
+});
+
 test("an address with an unknown planet and a date outside the history still opens", () => {
   const html = renderToString(<App search="?dataset=small&date=2031-01-01&planet=gone" />);
   expect(html).toContain('dateTime="2026-03-16T00:00:00.000Z"');

@@ -85,7 +85,7 @@
 
 @media (max-width: 62.5rem) {
   .reading {
-    inset: 6.5rem 1rem auto;
+    inset: 9.75rem 1rem auto;
     flex-direction: column;
     justify-content: flex-start;
     gap: 0.5rem;

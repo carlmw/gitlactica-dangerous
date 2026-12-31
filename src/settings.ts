@@ -150,6 +150,18 @@ export const settings = {
     furthest: 4,
     /** A press that moves further than this is a drag, not a click. */
     clickPixels: 5,
+    /** How near a press has to be to a ship to choose it. */
+    shipClickPixels: 22,
+    follow: {
+      /** How much around a followed ship is in shot, as a radius. */
+      radius: 9,
+      /** The angle it looks down from, in degrees. High, to see over the planet. */
+      angle: 60,
+      /** How far towards the planet it looks while the ship is in orbit, from 0 to 1. */
+      planetShare: 0.5,
+      /** How many times faster the camera turns to a ship than it flies to it. */
+      lead: 2,
+    },
   },
   reading: {
     /** The least screen time between updates to the text during playback. */

@@ -11,6 +11,11 @@ export type Address = {
   skipsQuiet: boolean;
   /** The focused planet's repo, which may not exist. null for the overview. */
   planetId: string | null;
+  /**
+   * The person whose ship is followed, who may not exist. null for nobody, and
+   * left out for whoever is followed by default.
+   */
+  followedId?: string | null | undefined;
 };
 
 const { speeds, defaultSpeed, skipsQuietByDefault } = settings.playback;
@@ -27,17 +32,20 @@ export function parseAddress(search: string): Address {
     speed: speed?.perSecond ?? defaultSpeed,
     skipsQuiet: skip === "on" || (skip !== "off" && skipsQuietByDefault),
     planetId: params.get("planet") || null,
+    followedId: params.get("ship") || (params.get("follow") === "off" ? null : undefined),
   };
 }
 
 /** Settings are always included, so an old address keeps its meaning if a default changes. */
-export function formatAddress({ datasetId, date, speed, skipsQuiet, planetId }: Address) {
+export function formatAddress({ datasetId, date, speed, skipsQuiet, planetId, followedId }: Address) {
   const params: [name: string, value: string | null | undefined][] = [
     ["dataset", datasetId],
     ["date", date === null ? null : new Date(date).toISOString()],
     ["speed", speeds.find(({ perSecond }) => perSecond === speed)?.id],
     ["skip", skipsQuiet ? "on" : "off"],
     ["planet", planetId],
+    ["ship", followedId],
+    ["follow", followedId === null ? "off" : null],
   ];
   const parts = params.flatMap(([name, value]) => (value ? [`${name}=${encode(value)}`] : []));
   return `?${parts.join("&")}`;

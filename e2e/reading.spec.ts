@@ -8,7 +8,7 @@ const list = (page: Page) => page.getByRole("region", { name: "Latest commits, n
 const rows = (page: Page) => list(page).getByRole("listitem");
 
 test("the list follows the date and marks what is waiting", async ({ page }) => {
-  await page.goto("/?dataset=small");
+  await page.goto("/?dataset=small&follow=off");
   await expect(page.getByText("No commits yet")).toBeVisible();
 
   await button(page, "Next commit").click();

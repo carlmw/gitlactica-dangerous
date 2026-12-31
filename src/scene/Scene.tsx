@@ -9,17 +9,18 @@ import { createPlanetRadii } from "./planetRadii";
 import { Planets } from "./Planets";
 import type { ShipPose } from "./shipPoses";
 import { Ships } from "./Ships";
+import { ShipTargets } from "./ShipTargets";
 
 const camera = { fov: settings.camera.fieldOfView, near: 0.1, far: 5000 };
 
 type Props = {
   player: Player;
   goal: CameraGoal;
-  followedPersonId: string | null;
   onSelect: (repoId: string) => void;
+  onFollow: (personId: string) => void;
 };
 
-export function Scene({ player, goal, followedPersonId, onSelect }: Props) {
+export function Scene({ player, goal, onSelect, onFollow }: Props) {
   const posesRef = useRef(new Map<string, ShipPose>());
   const [radii] = useState(createPlanetRadii);
   return (
@@ -31,9 +32,15 @@ export function Scene({ player, goal, followedPersonId, onSelect }: Props) {
       <Planets player={player} radii={radii} onSelect={onSelect} />
       <Ships player={player} posesRef={posesRef} />
       <Beams player={player} posesRef={posesRef} radii={radii} />
-      <CameraRig positions={player.getSchedule().positions} goal={goal} />
+      <ShipTargets player={player} posesRef={posesRef} radii={radii} onFollow={onFollow} />
+      <CameraRig player={player} posesRef={posesRef} goal={goal} />
       {/* After the camera has moved, so that labels stay in place. */}
-      <Labels player={player} posesRef={posesRef} repoId={goal.repoId} personId={followedPersonId} />
+      <Labels
+        player={player}
+        posesRef={posesRef}
+        repoId={goal.repoId}
+        personId={goal.personId ?? null}
+      />
     </Canvas>
   );
 }

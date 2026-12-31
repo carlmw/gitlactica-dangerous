@@ -2,7 +2,7 @@
 
 A space simulator that visualises git activity across many repos. Repos are planets, committers are spaceships, and code travels between them as beams.
 
-It is being rebuilt from scratch. So far it shows made-up repos as plain planets that appear, grow and shrink as commits happen, and a simple ship for each person that flies between them to act out their commits. Bots are orange boxes. The first stage is a [moving galaxy with made-up data](docs/specs/stage-1-moving-galaxy.md). The [brief](docs/brief.md) covers the wider plan.
+It is being rebuilt from scratch. So far it shows made-up repos as plain planets that appear, grow and shrink as commits happen, and a simple ship for each person that flies between them to act out their commits. The camera follows your ship, or whichever you choose. Bots are orange boxes. The first stage is a [moving galaxy with made-up data](docs/specs/stage-1-moving-galaxy.md). The [brief](docs/brief.md) covers the wider plan.
 
 ## Run it
 
@@ -19,9 +19,10 @@ Then open the address it prints.
 - **Pace:** choose a speed, and whether to skip quiet periods.
 - **Sharing:** copy the page address to share the same moment and view.
 - **Camera:** drag to orbit, right-drag to pan, and scroll to zoom. On a touch screen, use one finger to orbit, and two to pan and zoom.
+- **Ships:** it opens following your ship. Click another ship, or choose a person from the list, to follow them instead. Moving the camera lets you look around, and Return to ship takes you back.
 - **Beams:** darts show code moving, coloured by language. Added code goes from ship to planet, in a green glow. Removed code comes back, in red. A very large commit is a single ball, the change bomb.
-- **Planets:** click one to move in on it, and press Overview to go back.
-- **Text:** the panels list the latest commits, and describe the planet you're looking at.
+- **Planets:** click one to move in on it, and press Overview to go back. Both stop following.
+- **Text:** the panels list the latest commits, and describe the ship you're following or the planet you're looking at.
 
 The made-up data comes in three sizes: small, typical and stress. Each is the same every time. Values to adjust by eye, such as the speed, planet sizes and how ships fly, are in [`src/settings.ts`](src/settings.ts).
 
