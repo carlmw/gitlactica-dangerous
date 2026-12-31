@@ -20,7 +20,14 @@ export type Plan = {
 
 /** The share of repos that are created during the timeline. */
 const NEW_REPOS = 0.3;
-const WEEKEND_ACTIVITY = 0.08;
+/** How likely people are to work at a weekend, compared with a weekday. */
+const WEEKEND_ACTIVITY = 0.03;
+/** The chance of another commit after each one in a session. */
+const CARRY_ON = 0.65;
+/** The chance of moving to another repo between two commits in a session. */
+const SWITCH_REPO = 0.2;
+/** The chance of working in a repo that isn't a favourite. */
+const STRAY = 0.02;
 const LONGEST_SESSION = 8;
 const MOST_LINES = 8000;
 
@@ -77,7 +84,7 @@ function createRepos({ id, start, days, repos }: Plan, random: Random) {
 function createWorkers({ id, people, timeZones }: Plan, repos: Repo[], random: Random) {
   return people.map(({ name, login, kind }, index): Worker => {
     const favourites: Repo[] = [];
-    while (favourites.length < Math.min(4, repos.length)) {
+    while (favourites.length < Math.min(kind === "bot" ? 2 : 3, repos.length)) {
       // Taking the lower of two picks makes the repos listed first more popular.
       const place = Math.min(random.integer(0, repos.length - 1), random.integer(0, repos.length - 1));
       const repo = repos[place];
@@ -110,22 +117,25 @@ function createDrafts(plan: Plan, repos: Repo[], workers: Worker[], random: Rand
     const worker = pickWeighted(workers, random);
     const isBot = worker.person.kind === "bot";
     const day = plan.start + random.integer(0, plan.days - 1) * DAY;
-    if (!isBot && isWeekend(day) && !random.chance(WEEKEND_ACTIVITY)) continue;
+    if (isWeekend(day) && !random.chance(isBot ? 0 : WEEKEND_ACTIVITY)) continue;
 
-    // The average of two random numbers makes the middle of the day busiest.
-    const intoDay = isBot ? 0 : ((random.next() + random.next()) / 2) * 8 * HOUR;
+    // The average of two random numbers makes the middle of the day busiest. Bots
+    // run early, from an hour before work starts to two hours after.
+    const intoDay = isBot
+      ? random.next() * 3 * HOUR
+      : ((random.next() + random.next()) / 2) * 8 * HOUR;
     let time = day + (worker.startHour - worker.timeZone) * HOUR + Math.floor(intoDay / SECOND) * SECOND;
-    if (isBot) time -= 5 * HOUR;
+    if (isBot) time -= HOUR;
 
     let repo = pickRepo(worker, repos, time, random);
     for (let count = 0; count < LONGEST_SESSION && drafts.length < plan.commits; count++) {
       if (repo && time >= plan.start && time < end) {
         drafts.push({ time, repo, person: worker.person, isFirst: false });
       }
-      if (!random.chance(0.6)) break;
+      if (!random.chance(CARRY_ON)) break;
       const wait = random.next();
       time += isBot ? MINUTE : 2 * MINUTE + Math.floor(wait * wait * 45 * 60) * SECOND;
-      if (isBot || random.chance(0.12)) repo = pickRepo(worker, repos, time, random);
+      if (random.chance(SWITCH_REPO)) repo = pickRepo(worker, repos, time, random);
     }
   }
   return drafts;
@@ -141,15 +151,12 @@ function pickWeighted(workers: Worker[], random: Random) {
   return random.pick(workers);
 }
 
-function pickRepo({ person, favourites }: Worker, repos: Repo[], time: number, random: Random) {
+function pickRepo({ favourites }: Worker, repos: Repo[], time: number, random: Random) {
   const existing = repos.filter((repo) => repo.createdAt <= time);
   if (existing.length === 0) return undefined;
-  if (person.kind === "human" && !random.chance(0.05)) {
-    for (const repo of favourites) {
-      if (repo.createdAt <= time && random.chance(0.6)) return repo;
-    }
-  }
-  return random.pick(existing);
+  const known = favourites.filter((repo) => repo.createdAt <= time);
+  if (known.length === 0 || random.chance(STRAY)) return random.pick(existing);
+  return known.find(() => random.chance(0.5)) ?? known[0];
 }
 
 function isWeekend(day: number) {
