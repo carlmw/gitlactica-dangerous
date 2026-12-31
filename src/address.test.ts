@@ -1,7 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { type Address, formatAddress, parseAddress } from "./address";
-import { datasets } from "./history/datasets";
-import { DAY, HOUR } from "./settings";
+import { type DatasetId, datasets } from "./history/datasets";
+import { createPlayer } from "./player";
+import { DAY, HOUR, settings } from "./settings";
 
 const defaults: Address = {
   datasetId: "typical",
@@ -37,6 +38,25 @@ test("an address gives back exactly what it was made from", () => {
   }
   const odd = { ...defaults, planetId: "a&b=c #?/é+%" };
   expect(parseAddress(formatAddress(odd))).toEqual(odd);
+});
+
+test.each<DatasetId>(["small", "typical"])("an address from %s opens the same galaxy, at any setting", (datasetId) => {
+  const history = datasets[datasetId].create();
+  const { time } = history.events[Math.floor(history.events.length / 2)]!;
+  for (const { perSecond: speed } of settings.playback.speeds) {
+    for (const skipsQuiet of [true, false]) {
+      for (const date of [history.start, time, time + 4_567, history.end]) {
+        const player = createPlayer(history, { speed, skipsQuiet }, date);
+        const copied = parseAddress(formatAddress({
+          ...player.getSchedule().settings, datasetId, date: player.getDate(), planetId: null,
+        }));
+        expect(copied).toMatchObject({ datasetId, date, speed, skipsQuiet });
+        const copy = createPlayer(history, copied, copied.date!);
+        expect(copy.getDate()).toBe(date);
+        expect(copy.getGalaxy()).toEqual(player.getGalaxy());
+      }
+    }
+  }
 });
 
 test("following nobody, someone, and not saying are all different", () => {

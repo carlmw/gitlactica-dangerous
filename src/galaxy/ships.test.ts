@@ -156,7 +156,8 @@ function faultsIn(look: Look, from: number, to: number, planets: Vector[]) {
         // Room for half a ship as well.
         if (distance(position, planet) < settings.planet.maxRadius + 0.4) faults.push(`planet at ${time}`);
       }
-      if (previous && previous.phase !== "jump" && next.phase !== "jump") {
+      // Steps into and out of a jump count, so that it has to start and end where the ship is.
+      if (previous && !(previous.phase === "jump" && next.phase === "jump")) {
         if (distance(position, previous.position) > FASTEST * STEP) faults.push(`position at ${time}`);
         if (distance(direction, previous.direction) > SHARPEST_TURN * STEP) faults.push(`direction at ${time}`);
         if (distance(up, previous.up) > FASTEST_ROLL * STEP) faults.push(`up at ${time}`);
@@ -196,6 +197,12 @@ describe("the checks on paths notice", () => {
           : {},
       ),
     ).toEqual(["direction"]);
+  });
+
+  test("a jump that doesn't start or end where the ship is", () => {
+    expect(
+      faults(({ position: [x, y, z], phase }) => (phase === "jump" ? { position: [x, y + 0.2, z] } : {})),
+    ).toEqual(["position", "position"]);
   });
 
   test("a path through a planet", () => {
@@ -238,6 +245,12 @@ describe.each(cases)("$id at $speedId per second, skipping: $skipsQuiet", ({ id,
     const faults = checked.flatMap(({ route, departs }) =>
       faultsIn((time) => shipAt(route, time), departs - 0.1, departs + tripSeconds + 0.1, planets),
     );
+    expect(faults).toEqual([]);
+  });
+
+  // The rest of the time ships are in orbit, which takes too long to check everywhere.
+  test.runIf(id === "small")("nor does anything go wrong between trips", () => {
+    const faults = built.ships.flatMap((route) => faultsIn((time) => shipAt(route, time), 0, built.duration, planets));
     expect(faults).toEqual([]);
   });
 });
