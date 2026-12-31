@@ -1,3 +1,4 @@
+import { ease } from "../ease";
 import { systemRadius, type Vector } from "../galaxy/layout";
 import { settings } from "../settings";
 
@@ -36,7 +37,7 @@ export function focusOn(planet: Vector, from: View, aspect: number): View {
 /** A view on the way from one to another. `progress` goes from 0 to 1. */
 export function viewBetween(from: View, to: View, progress: number): View {
   if (progress >= 1) return to;
-  const eased = progress * progress * (3 - 2 * progress);
+  const eased = ease(progress);
   return {
     position: vectorBetween(from.position, to.position, eased),
     target: vectorBetween(from.target, to.target, eased),

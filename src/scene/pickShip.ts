@@ -1,6 +1,7 @@
-import { type Camera, Ray, Sphere, Vector3 } from "three";
+import { type Camera, Vector3 } from "three";
 import type { Vector } from "../galaxy/layout";
 import { settings } from "../settings";
+import { isBehindPlanet } from "./isBehindPlanet";
 
 /**
  * The person whose ship a press chooses, if any. A press near a ship is enough,
@@ -15,15 +16,8 @@ export function pickShip(
   camera: Camera,
   size: { width: number; height: number },
 ): string | null {
-  const eye = new Vector3().setFromMatrixPosition(camera.matrixWorld);
-  const spheres = planets.map(({ position, radius }) => new Sphere(new Vector3(...position), radius));
-  const isBlocked = (place: Vector3) => {
-    const ray = new Ray(eye, place.clone().sub(eye).normalize());
-    const hit = new Vector3();
-    return spheres.some(
-      (sphere) => ray.intersectSphere(sphere, hit) && hit.distanceTo(eye) < place.distanceTo(eye),
-    );
-  };
+  const eye = new Vector3().setFromMatrixPosition(camera.matrixWorld).toArray();
+  const isBlocked = (place: Vector3) => isBehindPlanet(place.toArray(), eye, planets);
   const isOnPlanet = isBlocked(new Vector3(pointer.x, pointer.y, 1).unproject(camera));
   const pixelsAway = (place: Vector3) => {
     const { x, y } = place.clone().project(camera);

@@ -1,5 +1,7 @@
 import type { CommitEvent, History, Person } from "../history/types";
 import { settings as allSettings } from "../settings";
+import type { ScheduleSettings } from "./schedule";
+import { countWhere } from "./search";
 import type { Stretch } from "./timeMap";
 
 const { ships: shipSettings, playback: playbackSettings } = allSettings;
@@ -46,7 +48,7 @@ export type ShipPlan = {
   leavesAt: number | null;
 };
 
-export type Plan = {
+export type VisitPlan = {
   stretches: Stretch[];
   /** One for each person, in the history's order. */
   ships: ShipPlan[];
@@ -54,15 +56,13 @@ export type Plan = {
   actions: Action[];
 };
 
-type Pace = { speed: number; skipsQuiet: boolean };
-
 /** A visit whose times can still change, because it hasn't started. */
-type Draft = Visit & {
+type PendingVisit = Visit & {
   /** The earliest that the trip can start, or the burst if there is no trip. */
   earliest: number;
 };
 
-type Queue = { person: Person; visits: Draft[]; lastCommitDate: number };
+type Queue = { person: Person; visits: PendingVisit[]; lastCommitDate: number };
 
 /**
  * Works out every visit and how the date moves, in one pass through the commits.
@@ -81,7 +81,7 @@ type Queue = { person: Person; visits: Draft[]; lastCommitDate: number };
  * fit in 20 seconds, no pace would help: they land once the ship is free, and
  * are acted out in full.
  */
-export function planVisits(history: History, { speed, skipsQuiet }: Pace): Plan {
+export function planVisits(history: History, { speed, skipsQuiet }: ScheduleSettings): VisitPlan {
   const { quietAfter, quietSeconds } = playbackSettings;
   const queues = new Map<string, Queue>(
     history.people.map((person) => [person.id, { person, visits: [], lastCommitDate: 0 }]),
@@ -104,7 +104,7 @@ export function planVisits(history: History, { speed, skipsQuiet }: Pace): Plan 
     });
 
     let landsAt = normal;
-    let tails: Draft[][];
+    let tails: PendingVisit[][];
     for (;;) {
       const at = landsAt;
       const timeOf = (earlier: number) => clock.timeOf(earlier, { date, time: at });
@@ -159,9 +159,9 @@ function* byMoment(commits: CommitEvent[]): Generator<CommitEvent[]> {
 }
 
 /** How many of a queue's visits have started. The rest are waiting. */
-function startedBy(visits: Draft[], time: number) {
+function startedBy(visits: PendingVisit[], time: number) {
   let count = visits.length;
-  while (count > 0 && (visits[count - 1] as Draft).burst.from > time) count--;
+  while (count > 0 && (visits[count - 1] as PendingVisit).burst.from > time) count--;
   return count;
 }
 
@@ -171,7 +171,7 @@ function withLanded(
   commits: CommitEvent[],
   landsAt: number,
   timeOf: (date: number) => number,
-): Draft[] {
+): PendingVisit[] {
   const started = startedBy(visits, landsAt);
   const last = visits[started - 1];
   const waiting = visits.slice(started).map((visit) => ({ ...visit, actions: [...visit.actions] }));
@@ -213,7 +213,7 @@ function withLanded(
   return waiting;
 }
 
-function setTimes(visit: Draft, previous: Draft | undefined) {
+function setTimes(visit: PendingVisit, previous: PendingVisit | undefined) {
   const ready = Math.max(visit.earliest, previous?.to ?? 0);
   const needsTrip = previous?.repoId !== visit.repoId || visit.leftAt !== null;
   const from = needsTrip ? ready + tripSeconds : ready;
@@ -235,7 +235,7 @@ function setTimes(visit: Draft, previous: Draft | undefined) {
  * The soonest that commits could land and keep to the limit, given the queue
  * that landing at `landsAt` would lead to. It may take a few goes to settle.
  */
-function soonest({ visits }: Queue, tail: Draft[], landsAt: number) {
+function soonest({ visits }: Queue, tail: PendingVisit[], landsAt: number) {
   const free = visits.at(-1)?.to ?? 0;
   // Landing even later wouldn't get a free ship there any sooner.
   if (free <= landsAt) return landsAt;
@@ -251,7 +251,7 @@ function soonest({ visits }: Queue, tail: Draft[], landsAt: number) {
       if (latest <= action.landsAt + TINY) continue;
       if (action.landsAt === landsAt) time = Math.max(time, Math.min(latest, free));
       // The bomb has to miss the visit that it would have joined.
-      else if (joined >= 0 && joined < index) time = Math.max(time, (tail[joined] as Draft).burst.from);
+      else if (joined >= 0 && joined < index) time = Math.max(time, (tail[joined] as PendingVisit).burst.from);
     }
   });
   return time;
@@ -261,15 +261,16 @@ export function isChangeBomb({ changes }: CommitEvent) {
   return changes.reduce((sum, { added, removed }) => sum + added + removed, 0) > shipSettings.bombLines;
 }
 
-type Moment = { date: number; time: number };
+/** When the date gets somewhere. */
+type Milestone = { date: number; time: number };
 
 /** Keeps track of when each date is reached, as the pass goes along. */
 function createClock(start: number) {
-  const moments: Moment[] = [{ date: start, time: 0 }];
+  const milestones: Milestone[] = [{ date: start, time: 0 }];
   const finished: Stretch[] = [];
   /** Where the current stretch at normal speed began. */
-  let steadyFrom = moments[0] as Moment;
-  const latest = () => moments.at(-1) as Moment;
+  let steadyFrom = milestones[0] as Milestone;
+  const latest = () => milestones.at(-1) as Milestone;
 
   function finishSteady() {
     const { date, time } = latest();
@@ -282,16 +283,10 @@ function createClock(start: number) {
     /** Measured from where the stretch began, so that rounding doesn't add up. */
     timeAtSpeed: (date: number, speed: number) => steadyFrom.time + (date - steadyFrom.date) / speed,
     /** When an earlier date was reached. `next` is a moment being considered. */
-    timeOf(date: number, next: Moment = latest()) {
-      let low = 0;
-      let high = moments.length;
-      while (low < high) {
-        const middle = (low + high) >> 1;
-        if ((moments[middle] as Moment).date >= date) high = middle;
-        else low = middle + 1;
-      }
-      const to = moments[low] ?? next;
-      const from = moments[low - 1] ?? to;
+    timeOf(date: number, next: Milestone = latest()) {
+      const index = countWhere(milestones, (milestone) => milestone.date < date);
+      const to = milestones[index] ?? next;
+      const from = milestones[index - 1] ?? to;
       if (to.date <= from.date) return to.time;
       return from.time + ((date - from.date) / (to.date - from.date)) * (to.time - from.time);
     },
@@ -302,7 +297,7 @@ function createClock(start: number) {
         finished.push({ toDate: date, seconds: time - from.time, isSkipped });
         steadyFrom = { date, time };
       }
-      if (date > from.date) moments.push({ date, time });
+      if (date > from.date) milestones.push({ date, time });
     },
     stretches() {
       finishSteady();

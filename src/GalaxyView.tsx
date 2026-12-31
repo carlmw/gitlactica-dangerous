@@ -25,10 +25,10 @@ export function GalaxyView({ history, opening, addressBar }: Props) {
     return createPlayer(history, { speed, skipsQuiet }, date ?? history.start);
   });
   const [goal, setGoal] = useState<CameraGoal>(() => openingGoal(history, opening));
-  const focused = history.repos.find((repo) => repo.id === goal.repoId);
-  const planetId = focused?.id ?? null;
-  const followedId = goal.personId ?? null;
-  const follow = (personId: string) => setGoal({ repoId: null, personId });
+  const planetId = goal.kind === "planet" ? goal.repoId : null;
+  const followedId = goal.kind === "ship" ? goal.personId : null;
+  const focused = history.repos.find(({ id }) => id === planetId);
+  const follow = (personId: string) => setGoal({ kind: "ship", personId });
 
   useEffect(() => {
     addressBar.follow(() => {
@@ -47,18 +47,18 @@ export function GalaxyView({ history, opening, addressBar }: Props) {
       <Scene
         player={player}
         goal={goal}
-        onSelect={(repoId) => setGoal({ repoId })}
+        onSelect={(repoId) => setGoal({ kind: "planet", repoId })}
         onFollow={follow}
       />
       <div className="focus">
-        <button type="button" onClick={() => setGoal({ repoId: null })}>
+        <button type="button" onClick={() => setGoal({ kind: "overview" })}>
           Overview
         </button>
         <FollowControl
           player={player}
           followedId={followedId}
           onFollow={follow}
-          onStop={() => setGoal({ repoId: null })}
+          onStop={() => setGoal({ kind: "overview" })}
         />
         <output>{focused ? `Looking at ${focused.name}` : ""}</output>
       </div>

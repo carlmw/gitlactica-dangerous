@@ -4,14 +4,17 @@ import { type PerspectiveCamera, Vector3 } from "three";
 import type { Vector } from "../galaxy/layout";
 import type { Player } from "../player";
 import { settings } from "../settings";
-import { type Candidate, isBehindPlanet } from "./chooseLabels";
+import type { Candidate } from "./chooseLabels";
+import { isBehindPlanet } from "./isBehindPlanet";
 import { createLabelLayer, type LabelLayer } from "./labelLayer";
+import type { PlanetRadii } from "./planetRadii";
 import type { ShipPose } from "./shipPoses";
 
 type Props = {
   player: Player;
-  /** Where `Ships` drew each ship this frame. */
+  /** Where the ships are drawn this frame, and how large the planets are. */
   posesRef: RefObject<Map<string, ShipPose>>;
+  radii: PlanetRadii;
   /** The focused planet and followed ship, which come first for a label. */
   repoId: string | null;
   personId: string | null;
@@ -20,7 +23,7 @@ type Props = {
 const { height, gap, shipGap, bottom } = settings.labels;
 
 /** Works out where every label would go. The layer chooses which to show. */
-export function Labels({ player, posesRef, repoId, personId }: Props) {
+export function Labels({ player, posesRef, radii, repoId, personId }: Props) {
   const canvas = useThree((state) => state.gl.domElement);
   const layer = useRef<LabelLayer>(null);
   const point = useMemo(() => new Vector3(), []);
@@ -36,7 +39,8 @@ export function Labels({ player, posesRef, repoId, personId }: Props) {
   }, [canvas]);
 
   useFrame(({ camera, size }, seconds) => {
-    const { planets, ships } = player.getGalaxy();
+    const galaxy = player.getGalaxy();
+    const planets = radii.drawn(galaxy.planets);
     camera.updateMatrixWorld();
     const eye = camera.position.toArray();
     /** How many pixels tall a unit is, one unit away. */
@@ -65,7 +69,7 @@ export function Labels({ player, posesRef, repoId, personId }: Props) {
     for (const { repo, position, radius } of planets) {
       consider("planet", repo.id, repo.name, position, radius);
     }
-    for (const { person } of ships) {
+    for (const { person } of galaxy.ships) {
       const pose = posesRef.current.get(person.id);
       if (pose) consider("ship", person.id, person.name, pose.position.toArray());
     }

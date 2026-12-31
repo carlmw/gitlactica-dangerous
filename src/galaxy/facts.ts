@@ -1,4 +1,5 @@
 import type { CommitEvent, History } from "../history/types";
+import { countUpTo } from "./search";
 
 /** What is true at a date. It depends only on the history and that date. */
 export type Facts = {
@@ -90,16 +91,4 @@ function buildIndex(history: History): Index {
   }
 
   return { repos, commits, commitTimes: commits.map(({ time }) => time) };
-}
-
-/** How many of these ascending times are at or before `time`. */
-function countUpTo(times: number[], time: number) {
-  let low = 0;
-  let high = times.length;
-  while (low < high) {
-    const middle = (low + high) >> 1;
-    if ((times[middle] as number) <= time) low = middle + 1;
-    else high = middle;
-  }
-  return low;
 }

@@ -1,6 +1,7 @@
 import type { History } from "../history/types";
 import { DAY, HOUR } from "../settings";
 import { formatDate } from "./dates";
+import { countOf } from "./words";
 
 /** How many commits landed in each of this many equal periods of the history. */
 export function commitCounts({ start, end, events }: History, periods: number) {
@@ -25,15 +26,8 @@ export function describeActivity(history: History, counts: number[]) {
   if (!busiest) return "There are no commits.";
   const length = history.end - history.start;
   return (
-    `Chart of ${count(history.events.length, "commit")} over ${count(length / DAY, "day")}. ` +
-    `The busiest ${count(length / counts.length / HOUR, "hour")} started on ` +
-    `${formatDate(busiest.start)}, with ${count(busiest.commits, "commit")}.`
+    `Chart of ${countOf(history.events.length, "commit")} over ${countOf(length / DAY, "day")}. ` +
+    `The busiest ${countOf(length / counts.length / HOUR, "hour")} started on ` +
+    `${formatDate(busiest.start)}, with ${countOf(busiest.commits, "commit")}.`
   );
-}
-
-const oneDecimal = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 1 });
-
-function count(amount: number, thing: string) {
-  const text = oneDecimal.format(amount);
-  return `${text} ${thing}${text === "1" ? "" : "s"}`;
 }

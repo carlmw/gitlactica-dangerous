@@ -1,4 +1,4 @@
-import { recentCommits } from "../galaxy/recentCommits";
+import { type Of, recentCommits } from "../galaxy/recentCommits";
 import type { Person, Repo } from "../history/types";
 import { settings } from "../settings";
 import { CommitText } from "./CommitText";
@@ -42,7 +42,7 @@ export function ShipDetails({ person, ...source }: MomentProps & { person: Perso
   );
 }
 
-type RecentProps = { moment: Moment; of: { repoId: string } | { authorId: string } };
+type RecentProps = { moment: Moment; of: Of };
 
 function Recent({ moment: { schedule, date, waiting }, of }: RecentProps) {
   const { history } = schedule;

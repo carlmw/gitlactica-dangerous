@@ -41,7 +41,7 @@ export function createCameraMotion(
   positions: Map<string, Vector>,
   flightSeconds: number = settings.camera.flightSeconds,
 ) {
-  let goal: CameraGoal = { repoId: null };
+  let goal: CameraGoal = { kind: "overview" };
   let nextGoal: CameraGoal | null = goal;
   let hasOpened = false;
   let isByHand = false;
@@ -58,7 +58,7 @@ export function createCameraMotion(
       const view = followView(ship, positions, turnOf(start), aspect);
       return moveView(moveView(view, ship.position, -1), drawnAt, 1);
     }
-    const planet = goal.repoId === null ? undefined : positions.get(goal.repoId);
+    const planet = goal.kind === "planet" ? positions.get(goal.repoId) : undefined;
     // A followed ship that isn't in the galaxy will come from outside it.
     return planet ? focusOn(planet, start, aspect) : overviewOf([...positions.values()], aspect);
   }
@@ -72,13 +72,13 @@ export function createCameraMotion(
     /** Gives the new view, or null to leave the camera as it is. */
     update({ view, ships, poses, schedule: current, aspect, seconds }: Frame): View | null {
       if (left && !isSame(left, view)) isByHand = true;
-      if (nextGoal?.personId !== undefined && nextGoal.personId === goal.personId && !isByHand) {
+      if (nextGoal && shipIn(nextGoal) !== null && shipIn(nextGoal) === shipIn(goal) && !isByHand) {
         nextGoal = null; // It is already with this ship, or on its way.
       }
       const isNewGoal = nextGoal !== null;
       goal = nextGoal ?? goal;
       nextGoal = null;
-      const ship = ships.find(({ person }) => person.id === goal.personId);
+      const ship = ships.find(({ person }) => person.id === shipIn(goal));
       const isThere = ship !== undefined;
       const pose = ship && poses.get(ship.person.id);
       const drawnAt: Vector = pose?.position.toArray() ?? ship?.position ?? [0, 0, 0];
@@ -124,6 +124,11 @@ export function createCameraMotion(
       left = view;
     },
   };
+}
+
+/** The person whose ship to follow, if any. */
+function shipIn(goal: CameraGoal) {
+  return goal.kind === "ship" ? goal.personId : null;
 }
 
 function moveView({ position, target }: View, by: Vector, amount: number): View {

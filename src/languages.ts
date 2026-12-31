@@ -40,8 +40,3 @@ export const otherColour = "#cccccc";
 export function languageColour(language: string | null) {
   return (language !== null && languageColours.get(language)) || otherColour;
 }
-
-/** What to call a language on screen. */
-export function languageName(language: string | null) {
-  return language ?? "Other";
-}

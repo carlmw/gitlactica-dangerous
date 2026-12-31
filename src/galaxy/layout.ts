@@ -7,7 +7,8 @@ export type Vector = [x: number, y: number, z: number];
 /** No other planet's space comes within this distance of a planet's centre. */
 export const systemRadius = settings.planet.maxRadius + settings.layout.orbitRoom;
 
-const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
+/** Turning by this each time spreads things out evenly, however many there are. */
+export const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
 
 /** Places left empty in the middle of the spiral, for the star. */
 const EMPTY_PLACES = 3;

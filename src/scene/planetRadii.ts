@@ -1,3 +1,4 @@
+import { ease } from "../ease";
 import type { Planet } from "../galaxy/schedule";
 import { settings } from "../settings";
 
@@ -16,6 +17,9 @@ export function createPlanetRadii() {
 
   return {
     get: (repoId: string) => shown.get(repoId),
+    /** The same planets, with the radius that each is drawn at. */
+    drawn: (planets: Planet[]): Planet[] =>
+      planets.map((planet) => ({ ...planet, radius: shown.get(planet.repo.id) ?? planet.radius })),
     /** Call once a frame with the time since the last one, even while paused. */
     update(planets: Planet[], current: object, frameSeconds: number) {
       if (current === schedule) {
@@ -26,8 +30,7 @@ export function createPlanetRadii() {
         seconds = 0;
         schedule = current;
       }
-      const progress = Math.min(seconds / settings.ships.blendSeconds, 1);
-      const share = progress * progress * (3 - 2 * progress);
+      const share = ease(Math.min(seconds / settings.ships.blendSeconds, 1));
       shown.clear();
       for (const { repo, radius } of planets) {
         const start = from.get(repo.id);

@@ -13,10 +13,10 @@ type Props = {
 };
 
 export function App({ datasets = builtIn, search = "" }: Props) {
-  // `visit` goes up each time a new address is opened, which starts a new view.
-  const [{ opening, visit }, setOpened] = useState(() => ({
+  // `openings` goes up each time an address is opened, which starts a new view.
+  const [{ opening, openings }, setOpened] = useState(() => ({
     opening: parseAddress(search),
-    visit: 0,
+    openings: 0,
   }));
   const [addressBar] = useState(() =>
     createAddressBar({
@@ -34,7 +34,7 @@ export function App({ datasets = builtIn, search = "" }: Props) {
     const openAddress = () => {
       addressBar.release();
       const next = parseAddress(window.location.search);
-      setOpened(({ visit }) => ({ opening: next, visit: visit + 1 }));
+      setOpened(({ openings }) => ({ opening: next, openings: openings + 1 }));
     };
     window.addEventListener("popstate", openAddress, { signal });
     // The page loses focus when someone goes to the address bar to copy from it.
@@ -47,14 +47,14 @@ export function App({ datasets = builtIn, search = "" }: Props) {
     const { speed, skipsQuiet } = addressBar.current() ?? opening;
     const next = { datasetId: id, date: null, speed, skipsQuiet, planetId: null };
     addressBar.push(next);
-    setOpened(({ visit }) => ({ opening: next, visit: visit + 1 }));
+    setOpened(({ openings }) => ({ opening: next, openings: openings + 1 }));
   }
 
   return (
     <>
       {loaded.ok ? (
         <GalaxyView
-          key={visit}
+          key={openings}
           history={loaded.history}
           opening={opening}
           addressBar={addressBar}

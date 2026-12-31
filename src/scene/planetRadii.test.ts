@@ -21,6 +21,8 @@ test("a new schedule eases planets to their new radius, and going to a date chan
   expect(radii.get("api")).toBeCloseTo(2.5);
   radii.update([planet(3)], fast, blendSeconds / 2);
   expect(radii.get("api")).toBe(3);
+  expect(radii.drawn([planet(9)])).toEqual([planet(3)]);
   radii.update([], fast, 0.016);
   expect(radii.get("api")).toBeUndefined();
+  expect(radii.drawn([planet(9)])).toEqual([planet(9)]);
 });

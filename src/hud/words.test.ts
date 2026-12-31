@@ -57,4 +57,5 @@ test("the languages with the most lines changed come first, and the rest are cou
 test("lines in no known language are called other", () => {
   expect(languageLabel(null)).toBe("Other");
   expect(languageLabel("Go")).toBe("Go");
+  expect(languageLabel("Klingon")).toBe("Klingon");
 });

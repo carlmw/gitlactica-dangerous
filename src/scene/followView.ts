@@ -1,3 +1,4 @@
+import { ease } from "../ease";
 import type { Vector } from "../galaxy/layout";
 import type { Ship } from "../galaxy/ships";
 import { settings } from "../settings";
@@ -40,7 +41,7 @@ function targetOf({ position, phase, progress, repoId }: Ship, positions: Map<st
   const planet = repoId === null ? undefined : positions.get(repoId);
   if (!planet) return position;
   const away = phase === "leave" ? progress : phase === "enter" ? 1 - progress : 0;
-  const share = planetShare * (1 - away * away * (3 - 2 * away));
+  const share = planetShare * (1 - ease(away));
   return [
     position[0] + (planet[0] - position[0]) * share,
     position[1] + (planet[1] - position[1]) * share,

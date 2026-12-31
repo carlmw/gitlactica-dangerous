@@ -1,12 +1,12 @@
 import type { Person } from "../history/types";
 import { settings } from "../settings";
-import { systemRadius, type Vector } from "./layout";
+import { GOLDEN_ANGLE, systemRadius, type Vector } from "./layout";
+import { countWhere } from "./search";
 import { type ShipPlan, tripSeconds, type Visit } from "./visits";
 
 const { orbits: orbitSettings } = settings;
 const { leaveSeconds, jumpSeconds, enterSeconds } = settings.ships;
 
-const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
 const TURN_RATE = (2 * Math.PI) / orbitSettings.period;
 
 /**
@@ -284,18 +284,6 @@ function poseOf({ position, velocity }: Motion) {
   const length = Math.hypot(...up);
   // Straight up or down, any way round will do.
   return { position, direction, up: length > 1e-6 ? scale(up, 1 / length) : ([1, 0, 0] as Vector) };
-}
-
-/** How many of the items at the start of a list pass, given that none after them do. */
-function countWhere<T>(items: T[], passes: (item: T, index: number) => boolean) {
-  let low = 0;
-  let high = items.length;
-  while (low < high) {
-    const middle = (low + high) >> 1;
-    if (passes(items[middle] as T, middle)) low = middle + 1;
-    else high = middle;
-  }
-  return low;
 }
 
 function add(a: Vector, b: Vector, amount: number): Vector {

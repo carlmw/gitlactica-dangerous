@@ -2,7 +2,7 @@ import type { Schedule } from "../galaxy/schedule";
 import type { Ship } from "../galaxy/ships";
 import { countOf } from "./words";
 
-const OUTSIDE = "Outside the galaxy";
+export const OUTSIDE = "Outside the galaxy";
 
 /** Says where a person's ship is. `ship` is theirs at that time, or null if it's out of sight. */
 export function whereaboutsOf(

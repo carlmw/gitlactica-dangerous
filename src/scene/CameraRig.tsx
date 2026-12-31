@@ -8,12 +8,10 @@ import type { ShipPose } from "./shipPoses";
 import { overviewOf, type View } from "./views";
 
 /** What the camera should go to. A new object starts a new flight. */
-export type CameraGoal = {
-  /** The planet to focus on. null for the overview, or when following. */
-  repoId: string | null;
-  /** The person whose ship to follow, if any. */
-  personId?: string;
-};
+export type CameraGoal =
+  | { kind: "overview" }
+  | { kind: "planet"; repoId: string }
+  | { kind: "ship"; personId: string };
 
 type Props = {
   player: Player;

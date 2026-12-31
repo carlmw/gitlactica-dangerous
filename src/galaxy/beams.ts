@@ -1,3 +1,4 @@
+import { ease } from "../ease";
 import type { Change, CommitEvent } from "../history/types";
 import { settings } from "../settings";
 import type { Visit } from "./visits";
@@ -124,17 +125,13 @@ export function trailAt(progress: number, out = { from: 0, to: 0 }) {
  */
 export function bombMotionAt(progress: number, out = { along: 0, size: 0, ring: 0, glow: 0 }) {
   const { gatherShare, landShare } = beamSettings.bomb;
-  out.along = smooth(clamp((progress - gatherShare) / (landShare - gatherShare)));
+  out.along = ease(clamp((progress - gatherShare) / (landShare - gatherShare)));
   out.ring = clamp((progress - landShare) / (1 - landShare));
-  out.size = smooth(clamp(progress / gatherShare)) * (1 - smooth(out.ring));
+  out.size = ease(clamp(progress / gatherShare)) * (1 - ease(out.ring));
   out.glow = Math.sin(Math.PI * out.ring);
   return out;
 }
 
 function clamp(value: number) {
   return Math.min(Math.max(value, 0), 1);
-}
-
-function smooth(share: number) {
-  return share * share * (3 - 2 * share);
 }

@@ -1,4 +1,5 @@
 import { Matrix4, Quaternion, Vector3 } from "three";
+import { ease } from "../ease";
 import type { Vector } from "../galaxy/layout";
 import type { Ship } from "../galaxy/ships";
 import { settings } from "../settings";
@@ -29,8 +30,7 @@ export function createShipPoses(positions: ReadonlyMap<string, Vector>) {
     const isNew = current !== schedule;
     seconds = isNew ? 0 : seconds + frameSeconds;
     schedule = current;
-    const progress = Math.min(seconds / settings.ships.blendSeconds, 1);
-    const share = progress * progress * (3 - 2 * progress);
+    const share = ease(Math.min(seconds / settings.ships.blendSeconds, 1));
 
     const next = new Map<string, ShipPose>();
     // A ship that is out of sight for a while has nowhere to move from when it's back.

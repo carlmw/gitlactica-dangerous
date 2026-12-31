@@ -1,3 +1,5 @@
+import { countWhere } from "./search";
+
 /**
  * How the date moves with screen time: a list of stretches, each at its own
  * steady pace. A stretch that ends on the date it started from stops the date.
@@ -55,7 +57,7 @@ export function dateAtTime(map: TimeMap, time: number) {
 /** Where the date stops, many times share it. This gives the first of them. */
 export function timeAtDate({ start, segments, duration }: TimeMap, date: number) {
   if (date <= start) return 0;
-  const segment = segments[firstIndex(segments, ({ toDate }) => toDate >= date)];
+  const segment = segments[countWhere(segments, ({ toDate }) => toDate < date)];
   if (!segment) return duration;
   const { fromDate, toDate, fromTime, toTime } = segment;
   if (date === toDate) return toTime;
@@ -68,18 +70,6 @@ export function isSkippingAtTime(map: TimeMap, time: number) {
 
 /** At a boundary, this is the segment that starts there. */
 function segmentAt({ segments }: TimeMap, time: number) {
-  const next = firstIndex(segments, ({ fromTime }) => fromTime > time);
+  const next = countWhere(segments, ({ fromTime }) => fromTime <= time);
   return segments[Math.max(next - 1, 0)];
-}
-
-/** The first segment to pass, given that every one after it passes too. */
-function firstIndex(segments: Segment[], passes: (segment: Segment) => boolean) {
-  let low = 0;
-  let high = segments.length;
-  while (low < high) {
-    const middle = (low + high) >> 1;
-    if (passes(segments[middle] as Segment)) high = middle;
-    else low = middle + 1;
-  }
-  return low;
 }

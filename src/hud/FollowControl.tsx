@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import type { Player } from "../player";
+import { OUTSIDE } from "./whereabouts";
 
 type Props = {
   player: Player;
@@ -40,7 +41,7 @@ export function FollowControl({ player, followedId, onFollow, onStop }: Props) {
           Return to ship
         </button>
       )}
-      {isAway && <span>Outside the galaxy</span>}
+      {isAway && <span>{OUTSIDE}</span>}
     </div>
   );
 }

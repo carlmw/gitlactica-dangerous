@@ -1,11 +1,12 @@
 import type { Change } from "../history/types";
 import { settings } from "../settings";
 
-const number = new Intl.NumberFormat("en-GB");
+const number = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 1 });
 
-/** "1 commit", "2,350 commits" */
+/** "1 commit", "2,350 commits", "0.5 days" */
 export function countOf(amount: number, thing: string) {
-  return `${number.format(amount)} ${thing}${amount === 1 ? "" : "s"}`;
+  const text = number.format(amount);
+  return `${text} ${thing}${text === "1" ? "" : "s"}`;
 }
 
 /** The first line of a commit message that has anything in it, on one line. */

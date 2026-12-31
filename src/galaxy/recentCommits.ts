@@ -1,4 +1,5 @@
 import type { CommitEvent, History } from "../history/types";
+import { countWhere } from "./search";
 
 export type RecentCommits = {
   /** Newest first. */
@@ -7,7 +8,8 @@ export type RecentCommits = {
   total: number;
 };
 
-type Of = { repoId: string } | { authorId: string };
+/** Whose commits to list: one repo's or one person's. */
+export type Of = { repoId: string } | { authorId: string };
 
 type Index = {
   all: CommitEvent[];
@@ -23,14 +25,8 @@ const indexes = new WeakMap<History, Index>();
  */
 export function recentCommits(history: History, date: number, most: number, of?: Of): RecentCommits {
   const commits = commitsOf(indexOf(history), of);
-  let low = 0;
-  let high = commits.length;
-  while (low < high) {
-    const middle = (low + high) >> 1;
-    if ((commits[middle] as CommitEvent).time <= date) low = middle + 1;
-    else high = middle;
-  }
-  return { commits: commits.slice(Math.max(low - most, 0), low).reverse(), total: low };
+  const total = countWhere(commits, ({ time }) => time <= date);
+  return { commits: commits.slice(Math.max(total - most, 0), total).reverse(), total };
 }
 
 function commitsOf({ all, byRepo, byAuthor }: Index, of?: Of) {

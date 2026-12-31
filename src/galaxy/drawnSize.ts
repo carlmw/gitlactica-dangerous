@@ -1,5 +1,7 @@
+import { ease } from "../ease";
 import type { Repo } from "../history/types";
 import { settings } from "../settings";
+import { countUpTo } from "./search";
 import type { Action } from "./visits";
 
 /**
@@ -66,18 +68,5 @@ export function drawnSizeAt(growth: Growth, time: number): number {
 /** Part of the way on a log scale, like the radius, so that it changes evenly. */
 function between(a: number, b: number, progress: number) {
   const { minLines } = settings.planet;
-  const share = progress * progress * (3 - 2 * progress);
-  return (a + minLines) * ((b + minLines) / (a + minLines)) ** share - minLines;
-}
-
-/** How many of these ascending times are at or before `time`. */
-function countUpTo(times: number[], time: number) {
-  let low = 0;
-  let high = times.length;
-  while (low < high) {
-    const middle = (low + high) >> 1;
-    if ((times[middle] as number) <= time) low = middle + 1;
-    else high = middle;
-  }
-  return low;
+  return (a + minLines) * ((b + minLines) / (a + minLines)) ** ease(progress) - minLines;
 }

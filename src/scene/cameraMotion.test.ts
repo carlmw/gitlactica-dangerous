@@ -39,7 +39,7 @@ function placeInShot(view: View, aspect: number, point: Vector) {
 /** Runs the camera as the scene does, for one person. */
 function follow(personId: string, aspect = 16 / 9, on = schedule) {
   const motion = createCameraMotion(on.positions);
-  motion.goTo({ repoId: null, personId });
+  motion.goTo({ kind: "ship", personId });
   const drawShips = createShipPoses(on.positions);
   let current = on;
   let view: View = { position: [0, 0, 1], target: [0, 0, 0] };
@@ -182,7 +182,7 @@ test("while paused, a flight finishes and then the camera is still", () => {
   const time = timeIn("orbit");
   const camera = followFrom(time);
   const opening = camera.view;
-  camera.motion.goTo({ repoId: null });
+  camera.motion.goTo({ kind: "overview" });
   camera.frame(time, 0.016);
   expect(camera.view).toEqual(opening);
   camera.frame(time, flightSeconds / 2);
@@ -193,7 +193,7 @@ test("while paused, a flight finishes and then the camera is still", () => {
   camera.frame(time, 10);
   expect(camera.view).toEqual(overview);
 
-  camera.motion.goTo({ repoId: null, personId: "ada" });
+  camera.motion.goTo({ kind: "ship", personId: "ada" });
   camera.frame(time, 0.016);
   camera.frame(time, flightSeconds);
   const arrived = camera.view;
@@ -245,7 +245,7 @@ test("moving the camera by hand takes over at once, until it is sent back", () =
   expect(camera.view).toEqual(moved);
 
   camera.use(schedule);
-  camera.motion.goTo({ repoId: null, personId: "ada" });
+  camera.motion.goTo({ kind: "ship", personId: "ada" });
   camera.frame(schedule.duration, 0.016);
   const { ship } = camera.frame(schedule.duration, flightSeconds);
   expect(placeInShot(camera.view, 16 / 9, ship!.position)).toBeLessThan(0.8);
@@ -254,14 +254,14 @@ test("moving the camera by hand takes over at once, until it is sent back", () =
 test("sending the camera to a ship that it is already with changes nothing", () => {
   const time = timeIn("jump");
   const [sent, left] = [followFrom(time), followFrom(time)];
-  sent.motion.goTo({ repoId: null, personId: "ada" });
+  sent.motion.goTo({ kind: "ship", personId: "ada" });
   for (const camera of [sent, left]) camera.frame(time + 0.1, 0.1);
   expect(sent.view).toEqual(left.view);
 });
 
 test("moving the camera by hand stops a flight", () => {
   const camera = followFrom(0);
-  camera.motion.goTo({ repoId: "api" });
+  camera.motion.goTo({ kind: "planet", repoId: "api" });
   camera.frame(0, 0.016);
   camera.frame(0, flightSeconds / 2);
   camera.view = { ...camera.view, position: [1, 50, 2] };
@@ -270,7 +270,7 @@ test("moving the camera by hand stops a flight", () => {
 
 test("focusing on a planet looks at it, whatever the ships do", () => {
   const camera = followFrom(timeIn("orbit"));
-  camera.motion.goTo({ repoId: "web" });
+  camera.motion.goTo({ kind: "planet", repoId: "web" });
   camera.frame(timeIn("jump"), 0.016);
   camera.frame(timeIn("jump"), flightSeconds);
   const { view } = camera;
@@ -284,7 +284,7 @@ test("a flight that takes no time is a cut", () => {
   const frame = { ships: [], poses: new Map(), schedule, aspect: 1, seconds: 0 };
   const first = motion.update({ ...frame, view: { position: [0, 0, 1], target: [0, 0, 0] } })!;
   motion.settled(first);
-  motion.goTo({ repoId: "web" });
+  motion.goTo({ kind: "planet", repoId: "web" });
   expect(motion.update({ ...frame, view: first })!.target).toEqual(schedule.positions.get("web"));
 });
 
@@ -310,6 +310,6 @@ test("following anyone, or nobody, gives the same dates and the same galaxy", ()
     }
     return seen;
   }
-  const following = play(small.people.map(({ id }) => ({ repoId: null, personId: id })));
-  expect(following).toEqual(play([{ repoId: null }]));
+  const following = play(small.people.map(({ id }) => ({ kind: "ship" as const, personId: id })));
+  expect(following).toEqual(play([{ kind: "overview" }]));
 });

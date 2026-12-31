@@ -38,10 +38,7 @@ export function ShipTargets({ player, posesRef, radii, onFollow }: Props) {
   const pick = useCallback(() => {
     if (pressed.current !== null) return pressed.current;
     const { pointer, camera, size } = getState();
-    const planets = player.getGalaxy().planets.map(({ repo, position, radius }) => ({
-      position,
-      radius: radii.get(repo.id) ?? radius,
-    }));
+    const planets = radii.drawn(player.getGalaxy().planets);
     return pickShip(pointer, posesRef.current, planets, camera, size);
   }, [getState, player, posesRef, radii]);
 

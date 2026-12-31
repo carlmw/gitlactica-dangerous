@@ -3,7 +3,7 @@ import { createSmall } from "./history/small";
 import { defaultPersonId, openingGoal } from "./openingGoal";
 
 const history = createSmall();
-const overview = { repoId: null };
+const overview = { kind: "overview" };
 
 describe("who to follow by default", () => {
   test("the viewer, however few commits they have", () => {
@@ -33,16 +33,16 @@ describe("who to follow by default", () => {
 
 describe("what an address opens on", () => {
   test.each([
-    ["nothing named", { planetId: null }, { repoId: null, personId: "ada" }],
-    ["a person", { planetId: null, followedId: "tom" }, { repoId: null, personId: "tom" }],
-    ["a planet", { planetId: "web" }, { repoId: "web" }],
-    ["a planet, following nobody", { planetId: "web", followedId: null }, { repoId: "web" }],
+    ["nothing named", { planetId: null }, { kind: "ship", personId: "ada" }],
+    ["a person", { planetId: null, followedId: "tom" }, { kind: "ship", personId: "tom" }],
+    ["a planet", { planetId: "web" }, { kind: "planet", repoId: "web" }],
+    ["a planet, following nobody", { planetId: "web", followedId: null }, { kind: "planet", repoId: "web" }],
     ["following nobody", { planetId: null, followedId: null }, overview],
-    ["an unknown person", { planetId: null, followedId: "gone" }, { repoId: null, personId: "ada" }],
-    ["an unknown planet", { planetId: "gone" }, { repoId: null, personId: "ada" }],
+    ["an unknown person", { planetId: null, followedId: "gone" }, { kind: "ship", personId: "ada" }],
+    ["an unknown planet", { planetId: "gone" }, { kind: "ship", personId: "ada" }],
     ["an unknown planet, following nobody", { planetId: "gone", followedId: null }, overview],
-    ["an unknown person and a planet", { planetId: "web", followedId: "gone" }, { repoId: "web" }],
-    ["a person and a planet", { planetId: "web", followedId: "tom" }, { repoId: null, personId: "tom" }],
+    ["an unknown person and a planet", { planetId: "web", followedId: "gone" }, { kind: "planet", repoId: "web" }],
+    ["a person and a planet", { planetId: "web", followedId: "tom" }, { kind: "ship", personId: "tom" }],
   ])("%s", (_name, address, goal) => {
     expect(openingGoal(history, address)).toEqual(goal);
   });

@@ -19,10 +19,10 @@ export function openingGoal(
   history: History,
   { planetId, followedId }: Pick<Address, "planetId" | "followedId">,
 ): CameraGoal {
-  if (history.people.some(({ id }) => id === followedId)) {
-    return { repoId: null, personId: followedId as string };
-  }
-  if (history.repos.some(({ id }) => id === planetId)) return { repoId: planetId };
+  const followed = history.people.find(({ id }) => id === followedId);
+  if (followed) return { kind: "ship", personId: followed.id };
+  const planet = history.repos.find(({ id }) => id === planetId);
+  if (planet) return { kind: "planet", repoId: planet.id };
   const personId = followedId === null ? null : defaultPersonId(history);
-  return personId === null ? { repoId: null } : { repoId: null, personId };
+  return personId === null ? { kind: "overview" } : { kind: "ship", personId };
 }

@@ -38,8 +38,9 @@ export function Scene({ player, goal, onSelect, onFollow }: Props) {
       <Labels
         player={player}
         posesRef={posesRef}
-        repoId={goal.repoId}
-        personId={goal.personId ?? null}
+        radii={radii}
+        repoId={goal.kind === "planet" ? goal.repoId : null}
+        personId={goal.kind === "ship" ? goal.personId : null}
       />
     </Canvas>
   );
