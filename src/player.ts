@@ -12,7 +12,15 @@ import {
   step,
   stepDate,
 } from "./galaxy/playback";
-import { buildSchedule, dateAt, isSkippingAt, type ScheduleSettings } from "./galaxy/schedule";
+import {
+  buildSchedule,
+  dateAt,
+  type Galaxy,
+  galaxyAt,
+  isSkippingAt,
+  type Schedule,
+  type ScheduleSettings,
+} from "./galaxy/schedule";
 
 /**
  * Holds the schedule and playback state outside React. The scene reads it every
@@ -28,6 +36,7 @@ export function createPlayer(
 ) {
   let schedule = buildSchedule(history, settings);
   let playback = seek(atStart, schedule, openAt);
+  let latest: { schedule: Schedule; screenTime: number; galaxy: Galaxy } | null = null;
   const listeners = new Set<() => void>();
 
   function update(next: Playback) {
@@ -41,6 +50,14 @@ export function createPlayer(
     /** Replaced when the settings change, so don't hold on to it. */
     getSchedule: () => schedule,
     getPlayback: () => playback,
+    /** The same object until the moment or the schedule changes. */
+    getGalaxy() {
+      const { screenTime } = playback;
+      if (latest?.schedule !== schedule || latest.screenTime !== screenTime) {
+        latest = { schedule, screenTime, galaxy: galaxyAt(schedule, screenTime) };
+      }
+      return latest.galaxy;
+    },
     getDate: () => dateAt(schedule, playback.screenTime),
     /** Whether a quiet period is going by, cut short, right now. */
     isSkipping: () =>

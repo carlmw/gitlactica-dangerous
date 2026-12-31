@@ -43,6 +43,20 @@ test("playback pauses at the end", () => {
   expect(dateAt(schedule, end.screenTime)).toBe(history.end);
 });
 
+test("ships finish their queues after the date reaches the end", () => {
+  const end = seek(playing, schedule, history.end);
+  expect(end.screenTime).toBeLessThan(schedule.duration);
+  const later = advance(end, schedule, 1);
+  expect(later.isPlaying).toBe(true);
+  expect(dateAt(schedule, later.screenTime)).toBe(history.end);
+});
+
+test("a finished schedule is still finished after changing to another", () => {
+  const other = buildSchedule(history, { speed: HOUR, skipsQuiet: true });
+  const end = advance(playing, schedule, 1000);
+  expect(changeSchedule(end, schedule, other).screenTime).toBe(other.duration);
+});
+
 test("pressing play at the end starts again from the beginning", () => {
   const end = advance(playing, schedule, 1000);
   expect(play(end, schedule)).toMatchObject({ screenTime: 0, isPlaying: true });

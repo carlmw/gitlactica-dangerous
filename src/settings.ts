@@ -46,6 +46,54 @@ export const settings = {
     /** Repos this size or larger are drawn at the maximum radius. */
     maxLines: 1_000_000,
   },
+  ships: {
+    /** The three parts of a trip. */
+    leaveSeconds: 1.1,
+    jumpSeconds: 0.8,
+    enterSeconds: 1.1,
+    /** A visit is one burst, then a change bomb for each very large commit. */
+    burstSeconds: 2,
+    bombSeconds: 3,
+    /** A commit that changes more lines than this is a change bomb. */
+    bombLines: 1000,
+    /** The date slows if a commit would be acted out later than this. */
+    mostSecondsBehind: 20,
+    /** A ship leaves the galaxy after this long without a commit. */
+    idleAfter: 14 * DAY,
+    /** It stays out of sight for at least this long before it comes back. */
+    awaySeconds: 1,
+    /** How long ships take to move to new places when a setting changes. */
+    blendSeconds: 0.5,
+    length: 0.7,
+    /** How many times longer a ship is drawn halfway through a jump. */
+    jumpStretch: 7,
+  },
+  orbits: {
+    /** Orbits fill the space from just outside the largest planet. */
+    innermost: 3.8,
+    spacing: 0.22,
+    /** The first ships at a planet get one each. Later ones share, well apart. */
+    count: 8,
+    /** The most an orbit tilts, in degrees. */
+    tilt: 28,
+    /** Seconds to go round once. */
+    period: 11,
+    /** How far from a planet's centre a jump starts and ends. */
+    jumpDistance: 6.8,
+    /** How sharply ships climb away before a jump, from 0 to 1. */
+    climb: 0.6,
+    /** How widely jumps curve: a fixed part, and a share of the distance. */
+    jumpBend: 12,
+    jumpBendShare: 0.35,
+    /**
+     * How far beyond the last planet ships arrive from, and how far above
+     * or below it.
+     */
+    outsideDistance: 30,
+    outsideHeight: 30,
+    /** The speed of ships out there, in units per second. */
+    outsideSpeed: 6,
+  },
   layout: {
     /** Space kept clear around the largest possible planet, for ships to orbit. */
     orbitRoom: 4,

@@ -1,18 +1,16 @@
 import type { History, Repo } from "../history/types";
-import { settings as allSettings } from "../settings";
 import { factsAt } from "./facts";
 import { layoutPlanets, type Vector } from "./layout";
 import { drawnRadius } from "./radius";
+import { addStays, type Ship, shipAt, type ShipSchedule, visitsStartedBy } from "./ships";
 import {
   createTimeMap,
   dateAtTime,
   isSkippingAtTime,
-  type Stretch,
   timeAtDate,
   type TimeMap,
 } from "./timeMap";
-
-const { playback: playbackSettings } = allSettings;
+import { type Action, planVisits } from "./visits";
 
 export type ScheduleSettings = {
   /** Milliseconds of history per second of screen time. */
@@ -32,6 +30,10 @@ export type Schedule = {
    * same object in every schedule for a history.
    */
   positions: Map<string, Vector>;
+  /** Each person's ship, in the history's order, with everything it does. */
+  ships: ShipSchedule[];
+  /** When each commit lands and is acted out, in the history's order. */
+  actions: Action[];
 };
 
 /** Everything the scene draws at one moment. */
@@ -39,6 +41,8 @@ export type Galaxy = {
   date: number;
   /** One for each repo that exists. */
   planets: Planet[];
+  /** One for each person whose ship is in the galaxy, or on its way in or out. */
+  ships: Ship[];
 };
 
 export type Planet = {
@@ -57,27 +61,9 @@ export function buildSchedule(history: History, settings: ScheduleSettings): Sch
     positions = layoutPlanets(history.repos);
     layouts.set(history, positions);
   }
-  const timeMap = createTimeMap(history.start, stretchesOf(history, settings));
-  return { history, settings, duration: timeMap.duration, timeMap, positions };
-}
-
-/** Splits a history into the quiet periods to skip and the stretches between them. */
-function* stretchesOf(history: History, { speed, skipsQuiet }: ScheduleSettings): Generator<Stretch> {
-  const { quietAfter, quietSeconds } = playbackSettings;
-  /** Where the stretch at normal speed began. */
-  let from = history.start;
-  let previous = history.start;
-  const times = history.events.map(({ time }) => time);
-  for (const time of [...times, history.end]) {
-    const gap = time - previous;
-    if (skipsQuiet && gap > quietAfter && gap / speed > quietSeconds) {
-      if (previous > from) yield { toDate: previous, seconds: (previous - from) / speed };
-      yield { toDate: time, seconds: quietSeconds, isSkipped: true };
-      from = time;
-    }
-    previous = time;
-  }
-  if (previous > from) yield { toDate: previous, seconds: (previous - from) / speed };
+  const { stretches, ships, actions } = planVisits(history, settings);
+  const timeMap = createTimeMap(history.start, stretches);
+  return { history, settings, duration: timeMap.duration, timeMap, positions, ships: addStays(ships, positions), actions };
 }
 
 export function dateAt({ timeMap }: Schedule, screenTime: number) {
@@ -94,6 +80,23 @@ export function isSkippingAt({ timeMap }: Schedule, screenTime: number) {
   return isSkippingAtTime(timeMap, screenTime);
 }
 
+/** The ids of commits that have landed but not yet been acted out. */
+export function waitingAt(schedule: Schedule, screenTime: number): Set<string> {
+  const date = dateAt(schedule, screenTime);
+  const waiting = new Set<string>();
+  for (const { visits } of schedule.ships) {
+    // Visits are in the order that their first commits land.
+    for (let i = visitsStartedBy(visits, screenTime) - 1; i < visits.length; i++) {
+      const visit = visits[i];
+      if (!visit) continue;
+      const landed = visit.actions.filter(({ commit }) => commit.time <= date);
+      if (landed.length === 0) break;
+      for (const { commit, actsAt } of landed) if (actsAt > screenTime) waiting.add(commit.id);
+    }
+  }
+  return waiting;
+}
+
 export function galaxyAt(schedule: Schedule, screenTime: number): Galaxy {
   const { history, positions } = schedule;
   const date = dateAt(schedule, screenTime);
@@ -106,5 +109,6 @@ export function galaxyAt(schedule: Schedule, screenTime: number): Galaxy {
       if (trueSize === undefined || !position) return [];
       return [{ repo, position, trueSize, radius: drawnRadius(trueSize) }];
     }),
+    ships: schedule.ships.flatMap((ship) => shipAt(ship, screenTime) ?? []),
   };
 }

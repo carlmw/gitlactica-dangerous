@@ -4,7 +4,7 @@ import type { History } from "../history/types";
 import { settings } from "../settings";
 import { factsAt } from "./facts";
 import { advance, atStart, changeSchedule, type Direction, play, seek, step } from "./playback";
-import { buildSchedule, dateAt, galaxyAt, type Schedule } from "./schedule";
+import { buildSchedule, dateAt, type Galaxy, galaxyAt, type Schedule, screenTimeAt } from "./schedule";
 
 const histories = Object.fromEntries(
   (["small", "typical", "stress"] as const).map((id) => [id, datasets[id].create()]),
@@ -28,9 +28,12 @@ function datesToCheck({ start, end, events }: History) {
     .sort((a, b) => a - b);
 }
 
-/** Plays through in uneven frames, and gives the galaxy as it reaches each date. */
+/**
+ * Plays through in uneven frames, and gives the screen time and the galaxy as it
+ * reaches each date.
+ */
 function playThrough(schedule: Schedule, dates: number[], direction: Direction) {
-  const galaxies = new Map<number, ReturnType<typeof galaxyAt>>();
+  const galaxies = new Map<number, { screenTime: number; galaxy: Galaxy }>();
   const back = direction === "backwards";
   let playback = play(atStart, schedule, direction);
   let frame = 0;
@@ -44,9 +47,10 @@ function playThrough(schedule: Schedule, dates: number[], direction: Direction) 
       playback = advance(playback, schedule, Math.min(seconds, left));
       if (frame++ % 500 === 0) galaxyAt(schedule, playback.screenTime);
     }
-    galaxies.set(date, galaxyAt(schedule, playback.screenTime));
+    galaxies.set(date, { screenTime: playback.screenTime, galaxy: galaxyAt(schedule, playback.screenTime) });
   }
-  expect(playback.isPlaying).toBe(false);
+  // Going forwards, ships may still have their queues to finish.
+  expect(advance(playback, schedule, schedule.duration).isPlaying).toBe(false);
   return galaxies;
 }
 
@@ -65,6 +69,7 @@ describe.each(cases)("$id at $speedId per second, skipping: $skipsQuiet", ({ id,
   const history = histories[id];
   const dates = datesToCheck(history);
   const schedule = buildSchedule(history, { speed, skipsQuiet });
+  const fresh = buildSchedule(history, { speed, skipsQuiet });
 
   test("playing forwards, backwards or jumping gives the same galaxy", () => {
     const forwards = playThrough(schedule, dates, "forwards");
@@ -75,8 +80,18 @@ describe.each(cases)("$id at $speedId per second, skipping: $skipsQuiet", ({ id,
       expect(jumped.planets.map(({ repo, trueSize }) => [repo.id, trueSize])).toEqual(
         sizesByHand(history, date),
       );
-      expect(forwards.get(date)).toEqual(jumped);
-      expect(backwards.get(date)).toEqual(jumped);
+      for (const { screenTime, galaxy } of [forwards.get(date)!, backwards.get(date)!]) {
+        // Adding up frames is out by less than a millionth of a second, and at the
+        // very same screen time a schedule built afresh gives the very same galaxy.
+        expect(Math.abs(screenTime - screenTimeAt(schedule, date))).toBeLessThan(1e-6);
+        expect(galaxy).toEqual(galaxyAt(fresh, screenTime));
+        expect(galaxy.planets).toEqual(jumped.planets);
+        expect(galaxy.ships.map(({ person }) => person.id)).toEqual(jumped.ships.map(({ person }) => person.id));
+        galaxy.ships.forEach(({ position }, i) => {
+          const other = jumped.ships[i]!.position;
+          expect(Math.hypot(...position.map((value, axis) => value - other[axis]!))).toBeLessThan(0.001);
+        });
+      }
     }
   });
 

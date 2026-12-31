@@ -56,8 +56,12 @@ export function step(playback: Playback, schedule: Schedule, direction: Directio
   return date === undefined ? playback : pause(seek(playback, schedule, date));
 }
 
-/** Keeps the date when the schedule is replaced by another for the same history. */
+/**
+ * Keeps the date when the schedule is replaced by another for the same history. If
+ * playback had finished it stays finished, although the date got there earlier.
+ */
 export function changeSchedule(playback: Playback, from: Schedule, to: Schedule): Playback {
+  if (playback.screenTime >= from.duration) return { ...playback, screenTime: to.duration };
   return seek(playback, to, dateAt(from, playback.screenTime));
 }
 

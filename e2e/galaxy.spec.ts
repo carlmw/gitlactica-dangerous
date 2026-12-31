@@ -85,8 +85,16 @@ test("steps between commits", async ({ page }) => {
   await expect(button(page, "Previous commit")).toBeDisabled();
 });
 
-test("changing speed or skipping keeps the date, and the picture", async ({ page }) => {
+test("changing speed or skipping keeps the date", async ({ page }) => {
   await page.goto("/?date=2026-08-12T10:11:12.345Z");
+  const before = await shownDate(page);
+  await page.getByLabel("Speed").selectOption({ label: "1 day per second" });
+  await page.getByLabel("Skip quiet periods").uncheck();
+  expect(await shownDate(page)).toBe(before);
+});
+
+test("changing speed or skipping doesn't move the camera or the planets", async ({ page }) => {
+  // There are no ships yet at the start, so nothing in the picture should change.
   const before = await shownDate(page);
   const camera = await galaxyPicture(page);
   for (const speed of ["1 hour", "1 day", "1 week"]) {
@@ -252,5 +260,32 @@ test.describe("on a touch screen", () => {
     const { x, y } = onScreen(page, "lantern/api");
     await page.touchscreen.tap(x, y);
     await expect(page.getByText("Looking at lantern/api")).toBeVisible();
+  });
+});
+
+test.describe("ships", () => {
+  test("are still while paused, and move to new places when the speed changes", async ({ page }) => {
+    await page.goto("/?date=2026-08-12T10:11:12.345Z");
+    const before = await galaxyPicture(page);
+    await page.waitForTimeout(500);
+    expect((await galaxyPicture(page)).equals(before)).toBe(true);
+
+    await page.getByLabel("Speed").selectOption({ label: "1 hour per second" });
+    await page.waitForTimeout(1000);
+    const after = await galaxyPicture(page);
+    expect(after.equals(before)).toBe(false);
+
+    // Changing back puts them where they were.
+    await page.getByLabel("Speed").selectOption({ label: "6 hours per second" });
+    await page.waitForTimeout(1000);
+    expect((await galaxyPicture(page)).equals(before)).toBe(true);
+  });
+
+  test("finish their queues after the date reaches the end", async ({ page }) => {
+    await page.goto("/?dataset=small&date=2026-03-15T23:59&speed=6h");
+    await button(page, "Play").click();
+    await expect.poll(() => shownDate(page)).toBe(small.end);
+    await expect(button(page, "Pause")).toBeVisible();
+    await expect(button(page, "Play")).toBeVisible({ timeout: 10_000 });
   });
 });

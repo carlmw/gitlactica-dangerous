@@ -73,3 +73,30 @@ test("says whether there is a commit to step to", () => {
   player.seek(history.end);
   expect([player.canStep("backwards"), player.canStep("forwards")]).toEqual([true, false]);
 });
+
+test("the galaxy is worked out once for each moment and schedule", () => {
+  const player = createPlayer(history, opening, history.start + 3 * DAY);
+  const galaxy = player.getGalaxy();
+  expect(galaxy.date).toBe(history.start + 3 * DAY);
+  expect(player.getGalaxy()).toBe(galaxy);
+  player.play();
+  expect(player.getGalaxy()).toBe(galaxy);
+  player.advance(0.1);
+  const later = player.getGalaxy();
+  expect(later.date).toBe(player.getDate());
+  expect(later).not.toBe(galaxy);
+  player.changeSettings({ speed: DAY });
+  expect(player.getGalaxy()).not.toBe(later);
+});
+
+test("playback goes on until every ship has finished", () => {
+  const player = createPlayer(history, opening, history.end);
+  player.play();
+  player.advance(0.5);
+  expect(player.getDate()).toBe(history.end);
+  expect(player.getPlayback().isPlaying).toBe(true);
+  expect(player.getGalaxy().ships.some(({ phase, visit }) => phase !== "orbit" || visit)).toBe(true);
+  player.advance(100);
+  expect(player.getPlayback().isPlaying).toBe(false);
+  expect(player.getGalaxy().ships.every(({ phase, visit }) => phase === "orbit" && !visit)).toBe(true);
+});
