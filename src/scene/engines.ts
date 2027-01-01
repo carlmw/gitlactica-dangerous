@@ -3,7 +3,7 @@ import type { Ship } from "../galaxy/ships";
 import { settings } from "../settings";
 
 const { leaveSeconds, jumpSeconds, enterSeconds } = settings.ships;
-const { cruise, flashSeconds, sparksPerSecond } = settings.engines;
+const { cruise, flashSeconds, sparkTurnsPerSecond } = settings.engines;
 
 /** How a ship's engines look at a moment. Everything is from 0 to 1. */
 export type EngineState = {
@@ -44,6 +44,6 @@ function flashAt(seconds: number) {
  * burns out and starts again. It follows screen time, so a moment always looks the same.
  */
 export function sparkAt(time: number, index: number, count: number) {
-  const turns = time * sparksPerSecond + index / count;
+  const turns = time * sparkTurnsPerSecond + index / count;
   return turns - Math.floor(turns);
 }

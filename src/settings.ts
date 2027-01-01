@@ -129,15 +129,15 @@ export const settings = {
     /** How long the flash at each end of a jump takes to rise, and to fade. */
     flashSeconds: 0.25,
     flashSize: 2.2,
-    /** How long the flame is at full power. */
+    /** How long the plume is at full power. */
     plumeLength: 1.1,
     /** The size of the glow round an engine, as a multiple of its width. */
     glowSize: 1.9,
-    /** How many sparks each engine has, how fast each is replaced, and its size. */
+    /** How many sparks each engine has, how many times a second each starts again, and its size. */
     sparks: 10,
-    sparksPerSecond: 1.3,
+    sparkTurnsPerSecond: 1.3,
     sparkSize: 0.022,
-    /** How far sparks drift, as a multiple of the flame's length. */
+    /** How far sparks drift, as a multiple of the plume's length. */
     sparkReach: 1.6,
     /** How far the streak reaches behind a jumping ship, and its width. */
     streakLength: 14,
@@ -169,9 +169,12 @@ export const settings = {
     /** How much wider the glow is than the beams in it, and how bright. */
     glowWidth: 0.12,
     glowBrightness: 0.9,
-    /** How bright code is. More than 1 glows. Dark languages are lifted to at least the second. */
+    /**
+     * How bright code is, where more than 1 glows. Before that, languages are
+     * lifted towards full brightness, so that the darkest have at least the second.
+     */
     codeBrightness: 1.6,
-    leastBrightness: 0.3,
+    leastBrightness: 0.15,
     /** The length of the tail behind each particle, as a multiple of the particle's, and how bright. */
     tailLength: 3,
     tailBrightness: 0.5,

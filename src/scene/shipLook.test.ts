@@ -63,7 +63,7 @@ test("another model can take a design's place, and is drawn in the same places",
   expect(drawnBy(other).plumes).toHaveLength(1);
 });
 
-test("flames come out of the back of the ship, and are longest for a jump", () => {
+test("plumes come out of the back of the ship, and are longest for a jump", () => {
   const look = createShipLook(people, "high");
   const plume = (changes: Partial<Ship>) => {
     const ships = [shipOf(robot, changes)];

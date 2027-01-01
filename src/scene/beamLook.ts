@@ -31,15 +31,15 @@ export function createBeamLook(shipCount: number, quality: Quality) {
     new CylinderGeometry(0.5, start, 1, 8, 1, true).rotateX(Math.PI / 2).translate(0, 0, 0.5);
   const solid = {
     strands: createInstancePool(tube(), new MeshBasicMaterial(), strandCount),
-    particles: createInstancePool(createDart(), new MeshBasicMaterial(), particleCount),
+    particles: createInstancePool(createDrop(), new MeshBasicMaterial(), particleCount),
     bombs: createInstancePool(new SphereGeometry(0.5, 24, 16), createBombMaterial(quality), perFlow),
   };
   const soft = {
-    glows: createInstancePool(tube(), createTrailMaterial(0.35), perFlow),
+    glows: createInstancePool(tube(), createTrailMaterial(0.35, "around"), perFlow),
     // Pointed at the back, so direction shows even when paused.
     tails: createInstancePool(tube(0.02), createTrailMaterial(0), particleCount),
-    // Round a bomb, or where a beam lands.
-    halos: createInstancePool(new SphereGeometry(0.5, 20, 14), createOrbMaterial(), perFlow),
+    halos: createInstancePool(new SphereGeometry(0.5, 20, 14), createOrbMaterial("around"), perFlow),
+    landings: createInstancePool(new SphereGeometry(0.5, 20, 14), createOrbMaterial(), perFlow),
     rings: createInstancePool(new TorusGeometry(1, 0.06, 8, 48), createOrbMaterial(), perFlow),
     sparks: createInstancePool(new OctahedronGeometry(0.5), createSparkMaterial(), perFlow * sparks.length),
   };
@@ -100,8 +100,10 @@ export function createBeamLook(shipCount: number, quality: Quality) {
   function drawSparks(line: BeamLine, along: number, reach: number, brightness: number) {
     if (brightness <= 0) return;
     faded.copy(colourOf(line.language)).multiplyScalar(brightness * 1.5);
+    // Away from the planet, which is where added code is going and removed code comes from.
+    const away = line.flow === "added" ? -1 : 1;
     for (const path of sparks) {
-      place.copy(path).multiplyScalar(reach).applyQuaternion(turn).add(along === 1 ? line.target : line.source);
+      place.copy(path).setZ(path.z * away).multiplyScalar(reach).applyQuaternion(turn).add(along === 1 ? line.target : line.source);
       pools.sparks.add(matrix.compose(place, turn, size.setScalar(look.bomb.sparkSize * (0.4 + 0.6 * brightness))), faded);
     }
   }
@@ -125,7 +127,7 @@ export function createBeamLook(shipCount: number, quality: Quality) {
           const colour = flowColours[line.flow];
           if (length > 0) pools.glows.add(at(line, from, line.width, length), faded.copy(colour).multiplyScalar(look.glowBrightness));
           const landing = landingAt(line.progress);
-          if (landing > 0) pools.halos.add(at(line, 1, line.width * look.landingSize), faded.copy(colour).multiplyScalar(landing));
+          if (landing > 0) pools.landings.add(at(line, 1, line.width * look.landingSize), faded.copy(colour).multiplyScalar(landing));
           continue;
         }
         const colour = colourOf(line.language);
@@ -162,12 +164,12 @@ export function codeColour(language: string | null) {
 }
 
 /** A drop that points the way it is going. It is 1 wide and `particleLength` long. */
-function createDart() {
+function createDrop() {
   const outline = [[0, -0.5], [0.3, -0.25], [0.5, 0.1], [0.35, 0.32], [0, 0.5]] as const;
   return new LatheGeometry(outline.map(([x, y]) => new Vector2(x, y * look.particleLength)), 6).rotateX(Math.PI / 2);
 }
 
-/** Where each of a bomb's sparks goes, all on the side that the bomb came from. */
+/** Where each of a bomb's sparks goes, all on one side, where z is above 0. */
 function createSparkPaths(count: number) {
   return Array.from({ length: count }, (_, i) => {
     const back = (i + 0.5) / count;
@@ -175,6 +177,6 @@ function createSparkPaths(count: number) {
     const angle = i * GOLDEN_ANGLE;
     // Some go further than others, in no clear order.
     const reach = 0.5 + 0.5 * ((i * 0.618) % 1);
-    return new Vector3(Math.cos(angle) * out, Math.sin(angle) * out, -back).multiplyScalar(reach);
+    return new Vector3(Math.cos(angle) * out, Math.sin(angle) * out, back).multiplyScalar(reach);
   });
 }

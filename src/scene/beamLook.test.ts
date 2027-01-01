@@ -63,6 +63,25 @@ test("a bomb's sparks gather round the ship, then fly out from the planet withou
   }
 });
 
+test("a bomb's sparks stay out of the planet, whichever way the code goes", () => {
+  const planet = new Vector3(-1, 0, 0);
+  const [surface, ship] = [new Vector3(1, 0, 0), new Vector3(1.8, 0, 0)];
+  const look = createBeamLook(1, "high");
+  for (const flow of ["added", "removed"] as const) {
+    const ends = flow === "added" ? { source: ship, target: surface } : { source: surface, target: ship };
+    for (const progress of [0.05, 0.15, 0.65, 0.8, 0.95]) {
+      look.draw([line({ kind: "bomb", flow, progress, ...ends })], 1);
+      const mesh = look.group.getObjectByName("sparks") as InstancedMesh;
+      expect(mesh.count).toBeGreaterThan(0);
+      for (let i = 0; i < mesh.count; i++) {
+        const matrix = new Matrix4();
+        mesh.getMatrixAt(i, matrix);
+        expect(new Vector3().setFromMatrixPosition(matrix).distanceTo(planet)).toBeGreaterThanOrEqual(2);
+      }
+    }
+  }
+});
+
 test("low quality has every particle of code and every effect, with fewer sparks", () => {
   const drawn = (quality: "high" | "low", changes: Partial<BeamLine>) => {
     const look = createBeamLook(1, quality);
@@ -83,7 +102,7 @@ test("code keeps its language's hue, and even the darkest languages can be seen"
     const own = new Color(languageColour(language));
     const shown = codeColour(language);
     const brightest = Math.max(shown.r, shown.g, shown.b);
-    expect(brightest).toBeGreaterThan(0.4);
+    expect(brightest).toBeGreaterThan(0.2);
     const scale = brightest / Math.max(own.r, own.g, own.b);
     for (const part of ["r", "g", "b"] as const) expect(shown[part]).toBeCloseTo(own[part] * scale);
   }

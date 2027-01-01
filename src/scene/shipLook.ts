@@ -2,6 +2,7 @@ import {
   Color, CylinderGeometry, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedMesh, Matrix4,
   OctahedronGeometry, SphereGeometry, TorusGeometry, Vector3,
 } from "three";
+import { GOLDEN_ANGLE } from "../galaxy/layout";
 import type { Ship } from "../galaxy/ships";
 import type { Person } from "../history/types";
 import type { Quality } from "../quality";
@@ -67,7 +68,7 @@ export function createShipLook(
   const light = new Color();
   const colour = new Color();
 
-  /** Turns what follows to match a ship. This is done once, because each has dozens of sparks. */
+  /** Turns what follows to match a ship. This is done once, because each has many sparks. */
   function face({ position, quaternion }: ShipPose, stretched: number) {
     place.copy(position);
     stretch = stretched;
@@ -102,7 +103,7 @@ export function createShipLook(
     for (let index = 0; index < sparksEach; index++) {
       const drift = sparkAt(time, index, sparksEach);
       // Spread round the engine like seeds in a sunflower, and outwards as they drift.
-      const angle = index * 2.4;
+      const angle = index * GOLDEN_ANGLE;
       const out = radius * (0.3 + 0.9 * drift) * Math.sqrt((index + 0.5) / sparksEach);
       const back = z - (drift * plumeLength * look.sparkReach) / stretch;
       const spark = look.sparkSize * (1 - drift);
@@ -138,7 +139,7 @@ export function createShipLook(
         }
         if (flash > 0) {
           pools.glows.add(at(0, 0, 0, look.flashSize * flash, look.flashSize * flash), colour.copy(engine).multiplyScalar(flash));
-          // It spreads as the flash fades.
+          // It closes in as the flash rises, and spreads as it fades.
           const spread = look.flashSize * (1 - 0.6 * flash);
           pools.rings.add(at(0, 0, 0, spread, spread), colour.copy(engine).multiplyScalar(flash * flash));
         }
@@ -163,7 +164,8 @@ export function createShipLook(
 /** Everybody's ships of one design, in one draw call. */
 function createHulls(people: Person[], design: ShipDesign, material: ReturnType<typeof createHullMaterial>) {
   const owners = people.map((person) => ({ person, colours: shipColours(person) }));
-  const geometry = design.hull;
+  // A copy, so that the design can be used again.
+  const geometry = design.hull.clone();
   for (const part of ["hull", "trim", "engine"] satisfies (keyof ShipColours)[]) {
     // Not plain arrays: mixing the two makes copying colours several times slower in every later frame.
     const values = new Float32Array(owners.length * 3);
