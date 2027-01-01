@@ -119,15 +119,27 @@ export function trailAt(progress: number, out = { from: 0, to: 0 }) {
 }
 
 /**
- * A bomb gathers at its source, crosses, then sends out a ring where it lands.
- * Everything is from 0 to 1. `size` is the bomb's, `ring` how far the ring has
- * spread, and `glow` how bright the ring is, which rises and falls just once.
+ * How brightly a beam's target glows, from 0 to 1. It rises as the first code
+ * lands and fades as the last does, so it never flickers.
  */
-export function bombMotionAt(progress: number, out = { along: 0, size: 0, ring: 0, glow: 0 }) {
+export function landingAt(progress: number) {
+  const { travelShare } = beamSettings;
+  const fade = travelShare / 2;
+  return ease(clamp((progress - travelShare) / fade)) * ease(clamp((1 - progress) / fade));
+}
+
+/**
+ * A bomb gathers at its source, crosses, then sends out a ring where it lands.
+ * Everything is from 0 to 1. `gather` is how far through gathering it is, `size`
+ * is the bomb's, `ring` how far the ring has spread, and `glow` how bright the ring
+ * is, which rises and falls just once.
+ */
+export function bombMotionAt(progress: number, out = { gather: 0, along: 0, size: 0, ring: 0, glow: 0 }) {
   const { gatherShare, landShare } = beamSettings.bomb;
+  out.gather = clamp(progress / gatherShare);
   out.along = ease(clamp((progress - gatherShare) / (landShare - gatherShare)));
   out.ring = clamp((progress - landShare) / (1 - landShare));
-  out.size = ease(clamp(progress / gatherShare)) * (1 - ease(out.ring));
+  out.size = ease(out.gather) * (1 - ease(out.ring));
   out.glow = Math.sin(Math.PI * out.ring);
   return out;
 }

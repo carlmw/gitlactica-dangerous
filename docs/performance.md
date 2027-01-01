@@ -1,6 +1,6 @@
 # Frame rates
 
-Both datasets meet their targets.
+Both datasets met their targets before ships and beams got their cinematic look ([issue 12](https://github.com/carlmw/gitlactica-dangerous/issues/12)). They need measuring again with it.
 
 The targets are from the [spec](https://github.com/carlmw/gitlactica-dangerous/issues/2), on high quality.
 

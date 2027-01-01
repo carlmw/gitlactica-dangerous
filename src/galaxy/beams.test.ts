@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { datasets } from "../history/datasets";
 import type { Change, CommitEvent } from "../history/types";
 import { DAY, HOUR, settings } from "../settings";
-import { progressAt, bombMotionAt, effectAt, effectsOf, particleAt, trailAt } from "./beams";
+import { progressAt, bombMotionAt, effectAt, effectsOf, landingAt, particleAt, trailAt } from "./beams";
 import { buildSchedule } from "./schedule";
 import { isChangeBomb, type Visit } from "./visits";
 
@@ -195,4 +195,18 @@ test("the small dataset's awkward commits all have an effect to show", () => {
 
 test("progress through an effect is worked out from the screen time alone", () => {
   expect([10, 11, 12].map((time) => progressAt({ from: 10, to: 12 }, time))).toEqual([0, 0.5, 1]);
+});
+
+test("a landing glows once, and only while code is landing", () => {
+  const glows = Array.from({ length: 101 }, (_, i) => landingAt(i / 100));
+  const { travelShare } = settings.beams;
+  glows.forEach((glow, i) => {
+    if (i / 100 <= travelShare) expect(glow).toBe(0);
+    expect(glow).toBeLessThanOrEqual(1);
+  });
+  expect(glows.at(-1)).toBe(0);
+  const peak = glows.indexOf(Math.max(...glows));
+  expect(glows[peak]).toBe(1);
+  expect(glows.slice(0, peak)).toEqual(glows.slice(0, peak).toSorted((a, b) => a - b));
+  expect(glows.slice(peak)).toEqual(glows.slice(peak).toSorted((a, b) => b - a));
 });

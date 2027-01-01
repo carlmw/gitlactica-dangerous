@@ -1,10 +1,11 @@
-import { type InstancedMesh, Matrix4, Vector3 } from "three";
+import { Color, type InstancedMesh, Matrix4, Vector3 } from "three";
 import { expect, test } from "vitest";
 import { buildSchedule, galaxyAt } from "../galaxy/schedule";
 import { datasets } from "../history/datasets";
-import { DAY, HOUR } from "../settings";
+import { languageColour, languageColours } from "../languages";
+import { DAY, HOUR, settings } from "../settings";
 import { type BeamLine, createBeamLines } from "./beamLines";
-import { createBeamLook } from "./beamLook";
+import { codeColour, createBeamLook } from "./beamLook";
 import { createShipPoses } from "./shipPoses";
 
 const line = (changes: Partial<BeamLine>): BeamLine => ({
@@ -15,12 +16,14 @@ const counts = (look: ReturnType<typeof createBeamLook>) =>
   look.group.children.map((mesh) => (mesh as InstancedMesh).count);
 
 test("everything is drawn between the two ends of its line", () => {
-  const look = createBeamLook(1);
+  const look = createBeamLook(1, "high");
   for (const kind of ["strand", "glow", "bomb"] as const) {
     for (const progress of [0, 0.01, 0.3, 0.5, 0.7, 0.99]) {
       look.draw([line({ kind, progress })], 1);
       for (const child of look.group.children) {
         const mesh = child as InstancedMesh;
+        // Sparks are the one thing that leaves the line. They have a test of their own.
+        if (mesh.name === "sparks") continue;
         for (let i = 0; i < mesh.count; i++) {
           const matrix = new Matrix4();
           mesh.getMatrixAt(i, matrix);
@@ -34,8 +37,60 @@ test("everything is drawn between the two ends of its line", () => {
   }
 });
 
+test("a bomb's sparks gather round the ship, then fly out from the planet without entering it", () => {
+  const sparksAt = (progress: number) => {
+    const look = createBeamLook(1, "high");
+    look.draw([line({ kind: "bomb", progress })], 1);
+    const mesh = look.group.getObjectByName("sparks") as InstancedMesh;
+    return Array.from({ length: mesh.count }, (_, i) => {
+      const matrix = new Matrix4();
+      mesh.getMatrixAt(i, matrix);
+      return new Vector3().setFromMatrixPosition(matrix);
+    });
+  };
+  const { ringRadius, gatherRadius, gatherShare } = settings.beams.bomb;
+  const furthest = (sparks: Vector3[], from: number) => Math.max(...sparks.map(({ x, y, z }) => Math.hypot(x - from, y, z)));
+  const gathering = [0.2, 0.8].map((share) => furthest(sparksAt(gatherShare * share), 4));
+  expect(gathering[0]).toBeLessThanOrEqual(gatherRadius);
+  expect(gathering[1]).toBeLessThan(gathering[0]!);
+  expect(sparksAt(0.45)).toHaveLength(0);
+  for (const progress of [0.65, 0.8, 0.95]) {
+    const sparks = sparksAt(progress);
+    expect(sparks).toHaveLength(settings.beams.bomb.sparks);
+    expect(furthest(sparks, 1)).toBeLessThanOrEqual(ringRadius);
+    // The planet is on the side where x is less than 1.
+    for (const { x } of sparks) expect(x).toBeGreaterThanOrEqual(1);
+  }
+});
+
+test("low quality has every particle of code and every effect, with fewer sparks", () => {
+  const drawn = (quality: "high" | "low", changes: Partial<BeamLine>) => {
+    const look = createBeamLook(1, quality);
+    look.draw([line(changes)], 1);
+    return Object.fromEntries(look.group.children.map((mesh) => [mesh.name, (mesh as InstancedMesh).count]));
+  };
+  for (const changes of [{}, { kind: "glow" }, { kind: "bomb" }, { kind: "bomb", progress: 0.8 }] as Partial<BeamLine>[]) {
+    const { sparks: most, ...high } = drawn("high", changes);
+    const { sparks: fewest, ...low } = drawn("low", changes);
+    expect(low).toEqual(high);
+    if (most) expect(fewest).toBeGreaterThan(0);
+    expect(fewest! < most! || most === 0).toBe(true);
+  }
+});
+
+test("code keeps its language's hue, and even the darkest languages can be seen", () => {
+  for (const language of [...languageColours.keys(), null]) {
+    const own = new Color(languageColour(language));
+    const shown = codeColour(language);
+    const brightest = Math.max(shown.r, shown.g, shown.b);
+    expect(brightest).toBeGreaterThan(0.4);
+    const scale = brightest / Math.max(own.r, own.g, own.b);
+    for (const part of ["r", "g", "b"] as const) expect(shown[part]).toBeCloseTo(own[part] * scale);
+  }
+});
+
 test("a drawing is the same however its moment is reached, and empty when nothing plays", () => {
-  const look = createBeamLook(1);
+  const look = createBeamLook(1, "high");
   const draw = (progress: number) => {
     look.draw([line({ progress })], 1);
     return look.group.children.map((child) => {
@@ -56,7 +111,7 @@ test("beams on the stress dataset are quick enough to work out every frame", () 
     const schedule = buildSchedule(stress, { speed, skipsQuiet: true });
     const update = createShipPoses(schedule.positions);
     const beams = createBeamLines(stress.people.length);
-    const look = createBeamLook(stress.people.length);
+    const look = createBeamLook(stress.people.length, "high");
     const frames = 1000;
     let spent = 0;
     let most = 0;

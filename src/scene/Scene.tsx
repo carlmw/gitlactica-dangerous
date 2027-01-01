@@ -40,8 +40,8 @@ export function Scene({ player, goal, quality, onSlow, onSelect, onFollow }: Pro
       {/* First, so that everything after it draws the same moment. */}
       <Clock player={player} />
       <Planets player={player} radii={radii} quality={quality} onSelect={onSelect} />
-      <Ships player={player} posesRef={posesRef} radii={radii} />
-      <Beams player={player} posesRef={posesRef} radii={radii} />
+      <Ships player={player} posesRef={posesRef} radii={radii} quality={quality} />
+      <Beams player={player} posesRef={posesRef} radii={radii} quality={quality} />
       <ShipTargets player={player} posesRef={posesRef} radii={radii} onFollow={onFollow} />
       <CameraRig player={player} posesRef={posesRef} goal={goal} />
       <Sky quality={quality} />
