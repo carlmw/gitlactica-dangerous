@@ -7,7 +7,12 @@ import { formatDate, sliderDate, sliderPlace, sliderSteps } from "./dates";
 
 type Props = { player: Player };
 
-export function Timeline({ player }: Props) {
+type TimelineProps = Props & {
+  /** Called before the page is left for the credits. */
+  onLeave: () => void;
+};
+
+export function Timeline({ player, onLeave }: TimelineProps) {
   return (
     <div className="timeline">
       <div className="transport" role="group" aria-label="Playback">
@@ -26,6 +31,9 @@ export function Timeline({ player }: Props) {
           <ShownDate player={player} />
           <SkippingSign player={player} />
         </div>
+        <a className="credits" href="/credits" onClick={onLeave}>
+          Credits
+        </a>
       </div>
     </div>
   );

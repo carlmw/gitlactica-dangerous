@@ -89,7 +89,7 @@ select {
   pointer-events: none;
 }
 
-.timeline :is(button, label, input, select) {
+.timeline :is(a, button, label, input, select) {
   pointer-events: auto;
 }
 
@@ -110,6 +110,14 @@ select {
   align-items: center;
   gap: 0.5em;
   min-height: 44px;
+}
+
+.credits {
+  margin-left: auto;
+  min-height: 44px;
+  align-content: center;
+  color: #9ecbff;
+  font-size: 0.875rem;
 }
 
 .skipping {

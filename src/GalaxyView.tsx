@@ -69,7 +69,7 @@ export function GalaxyView({ history, opening, addressBar, quality, onSlow }: Pr
         <output>{focused ? `Looking at ${focused.name}` : ""}</output>
       </div>
       <Reading player={player} repoId={planetId} personId={followedId} />
-      <Timeline player={player} />
+      <Timeline player={player} onLeave={addressBar.flush} />
     </>
   );
 }

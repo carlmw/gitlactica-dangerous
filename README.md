@@ -34,7 +34,7 @@ The ships' shapes are in [`src/scene/shipDesigns.ts`](src/scene/shipDesigns.ts),
 | Command | What it does |
 |---|---|
 | `pnpm dev` | Starts the app and reloads it as you edit |
-| `pnpm build` | Builds the app into `dist/` |
+| `pnpm build` | Builds the app and its credits page into `dist/` |
 | `pnpm lint` | Checks the code with ESLint |
 | `pnpm typecheck` | Checks the types |
 | `pnpm test` | Runs the unit tests |
@@ -54,3 +54,9 @@ Every pull request runs all of these except `pnpm dev`.
 ## Contributing
 
 Commits follow [Conventional Commits](https://www.conventionalcommits.org/), and branches are named `<type>/<short-description>`. See [CLAUDE.md](CLAUDE.md#git-conventions) for details.
+
+## Licence
+
+Gitlactica is under the [MIT licence](LICENSE). Outside assets keep their own licences, which [ASSETS.md](ASSETS.md) lists.
+
+The app's credits page, at `/credits`, lists those assets and the libraries it ships. The build makes the page, and fails if a library has no licence text. [`credits/additions.ts`](credits/additions.ts) holds what the libraries' packages leave out.
