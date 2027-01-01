@@ -54,9 +54,18 @@ function readIsOn() {
   }
 }
 
+/** Browsers that don't know `:open` keep an open list's keys from the page anyway. */
+function isOpen(list: HTMLElement) {
+  try {
+    return list.matches(":open");
+  } catch {
+    return false;
+  }
+}
+
 function controlOf(target: EventTarget | null): Control {
   if (!(target instanceof HTMLElement)) return null;
-  if (target.matches("select")) return "list";
+  if (target.matches("select")) return isOpen(target) ? "open list" : "list";
   if (target.matches("input[type=range]")) return "slider";
   if (target.matches("button, summary, input")) return "press";
   return target.matches("[tabindex]") ? "scroll" : null;

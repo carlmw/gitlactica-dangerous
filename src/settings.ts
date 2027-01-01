@@ -249,7 +249,7 @@ export const settings = {
     /** How far you can zoom out, as a multiple of the overview distance. */
     furthest: 4,
     /** How far each key press turns the camera, in radians, and how many times closer it zooms. */
-    keys: { turnBy: 0.2, zoomBy: 1.2 },
+    keys: { turnBy: 0.1, zoomBy: 1.1 },
     /** A press that moves further than this is a drag, not a click. */
     clickPixels: 5,
     /** How near a press has to be to a ship to choose it. */
@@ -279,7 +279,7 @@ export const settings = {
      * The panels start open on screens at least this wide, in pixels. Change it in
      * reading.css too.
      */
-    openFrom: 1120,
+    openFrom: 1200,
   },
   labels: {
     mostPlanets: 14,

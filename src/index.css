@@ -312,7 +312,7 @@ input[type="checkbox"] {
 }
 
 /* Two rows, and a third for when the ship is away. reading.css leaves room for them. */
-@media (max-width: 70rem) {
+@media (max-width: 75rem) {
   .focus {
     flex-direction: column;
     align-items: flex-start;

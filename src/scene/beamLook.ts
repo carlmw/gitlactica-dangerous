@@ -94,7 +94,8 @@ export function createBeamLook(shipCount: number, quality: Quality) {
       // They fly back out from where it landed, quickly at first.
       drawSparks(line, 1, look.bomb.ringRadius * (1 - (1 - ring) ** 2), glow);
     } else if (gather < 1) {
-      drawSparks(line, 0, look.bomb.gatherRadius * (1 - gather), Math.sin(Math.PI * gather));
+      // They only get brighter, and end up inside the bomb, so that this isn't a flash.
+      drawSparks(line, 0, look.bomb.gatherRadius * (1 - gather), gather);
     }
   }
 

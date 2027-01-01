@@ -15,8 +15,9 @@ const LANDING = { brightAt: travelShare * 1.5 * burstSeconds, fadesAt: (1 - trav
 const RING = ((bomb.landShare + 1) / 2) * bombSeconds;
 
 type Plan = Pick<ShipSchedule, "visits" | "stays">;
-/** The most important first, because those are the last to be left out. */
-type Groups = [bombs: Flash[], jumps: Flash[], landings: Flash[]];
+type Kind = "bomb" | "jump" | "landing";
+/** `start` is when its jump end, burst or bomb starts, which tells a ship's flashes apart. */
+type PlannedFlash = { kind: Kind; repoId: string; start: number; flash: Flash };
 
 /** When a jump between two stays starts and ends. Each end has a flash. */
 export function jumpBetween(from: { to: number }, to: { from: number }) {
@@ -32,61 +33,59 @@ export function jumpBetween(from: { to: number }, to: { from: number }) {
  * comes close to the limit.
  */
 export function flashesToSkip(ships: Plan[]): Set<number>[] {
-  const planets = new Map<string, Groups>();
-  for (const ship of ships) {
-    eachFlash(ship, (repoId, group, _start, flash) => {
-      let groups = planets.get(repoId);
-      if (!groups) planets.set(repoId, (groups = [[], [], []]));
-      groups[group].push(flash);
-    });
+  const plans = ships.map(flashesOf);
+  const planets = new Map<string, Record<Kind, Flash[]>>();
+  for (const { kind, repoId, flash } of plans.flat()) {
+    let planet = planets.get(repoId);
+    if (!planet) planets.set(repoId, (planet = { bomb: [], jump: [], landing: [] }));
+    planet[kind].push(flash);
   }
-  const kept = new Map([...planets].map(([repoId, groups]) => [repoId, keepApart(groups)]));
-  return ships.map((ship) => {
-    const skipped = new Set<number>();
-    eachFlash(ship, (repoId, _group, start, { brightAt }) => {
-      if (!kept.get(repoId)?.has(brightAt)) skipped.add(start);
-    });
-    return skipped;
-  });
+  const kept = new Set<Flash>();
+  for (const { bomb, jump, landing } of planets.values()) {
+    // The most important first, because those are the last to be left out.
+    for (const flash of keepApart([bomb, jump, landing])) kept.add(flash);
+  }
+  return plans.map((plan) => new Set(plan.filter(({ flash }) => !kept.has(flash)).map(({ start }) => start)));
 }
 
-function eachFlash(
-  { visits, stays }: Plan,
-  visit: (repoId: string, group: 0 | 1 | 2, start: number, flash: Flash) => void,
-) {
+function flashesOf({ visits, stays }: Plan): PlannedFlash[] {
+  const flashes: PlannedFlash[] = [];
   const brief = (at: number): Flash => ({ brightAt: at, fadesAt: at });
-  for (const { repoId, burst, bombs } of visits) {
-    const { brightAt, fadesAt } = LANDING;
-    visit(repoId, 2, burst.from, { brightAt: burst.from + brightAt, fadesAt: burst.from + fadesAt });
-    for (const { from } of bombs) visit(repoId, 0, from, brief(from + RING));
+  for (const { repoId, burst: { from: start }, bombs } of visits) {
+    const flash = { brightAt: start + LANDING.brightAt, fadesAt: start + LANDING.fadesAt };
+    flashes.push({ kind: "landing", repoId, start, flash });
+    for (const { from } of bombs) flashes.push({ kind: "bomb", repoId, start: from, flash: brief(from + RING) });
   }
   for (let i = 1; i < stays.length; i++) {
     const [from, to] = [stays[i - 1], stays[i]];
     if (!from || !to) continue;
     const { jumpsAt, entersAt } = jumpBetween(from, to);
-    if (from.repoId !== null) visit(from.repoId, 1, jumpsAt, brief(jumpsAt));
-    if (to.repoId !== null) visit(to.repoId, 1, entersAt, brief(entersAt));
+    if (from.repoId !== null) flashes.push({ kind: "jump", repoId: from.repoId, start: jumpsAt, flash: brief(jumpsAt) });
+    if (to.repoId !== null) flashes.push({ kind: "jump", repoId: to.repoId, start: entersAt, flash: brief(entersAt) });
   }
+  return flashes;
 }
 
 /**
- * Chooses which flashes to keep, and gives when each is bright. Those in an earlier
- * group are chosen first. There is never a second in which too many become bright,
+ * Chooses which flashes to keep. Those in an earlier group are chosen first. There is never a second in which too many become bright,
  * or in which too many start to fade, which is what you see playing backwards.
  *
  * Flashes at exactly the same time count as one, because that is how they look.
  */
-export function keepApart(groups: Flash[][]): Set<number> {
+export function keepApart(groups: Flash[][]): Set<Flash> {
+  const kept = new Set<Flash>();
   const bright: number[] = [];
   const fading: number[] = [];
   for (const flashes of groups) {
-    for (const { brightAt, fadesAt } of flashes.sort((a, b) => a.brightAt - b.brightAt)) {
+    for (const flash of flashes.toSorted((a, b) => a.brightAt - b.brightAt)) {
+      const { brightAt, fadesAt } = flash;
       if (!hasRoom(bright, brightAt) || !hasRoom(fading, fadesAt)) continue;
       insert(bright, brightAt);
       insert(fading, fadesAt);
+      kept.add(flash);
     }
   }
-  return new Set(bright);
+  return kept;
 }
 
 const placeOf = (times: number[], time: number) => countWhere(times, (other) => other <= time);

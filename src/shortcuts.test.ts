@@ -50,15 +50,18 @@ describe("shortcuts", () => {
   });
 
   test("holding a key repeats only what makes sense to repeat", () => {
-    const held = all.filter((key) => shortcutFor(press(key, { repeat: true }), null) !== null);
-    expect(held).toEqual([",", ".", "[", "]", "ArrowLeft", "ArrowRight"]);
+    // Anything that changes the whole picture at once would flash.
+    expect(all.filter((key) => shortcutFor(press(key, { repeat: true }), null) !== null)).toEqual([]);
+    expect(shortcutFor(press("ArrowLeft", { repeat: true, shiftKey: true }), null)).toBe("turnLeft");
+    expect(shortcutFor(press("+", { repeat: true }), null)).toBe("zoomIn");
   });
 
   test("a focused control keeps the keys it uses itself", () => {
     expect(workingIn("press")).toEqual(all.filter((key) => key !== " "));
     expect(workingIn("scroll")).toEqual(all.filter((key) => key !== " "));
     expect(workingIn("slider")).toEqual(all.filter((key) => !key.startsWith("Arrow")));
-    expect(workingIn("list")).toEqual([",", ".", "[", "]"]);
+    expect(workingIn("list")).toEqual([",", ".", "[", "]", "Escape"]);
+    expect(workingIn("open list")).toEqual([]);
     expect(shortcutFor(press("ArrowRight", { shiftKey: true }), "slider")).toBeNull();
     expect(shortcutFor(press("ArrowDown", { shiftKey: true }), "scroll")).toBeNull();
   });

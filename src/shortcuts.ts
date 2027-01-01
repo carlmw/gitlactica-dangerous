@@ -11,9 +11,10 @@ export type Press = Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "altKey"
 
 /**
  * What the focused control does with keys: a button or checkbox is pressed, a
- * list of options is searched by typing, a slider moves, and text scrolls.
+ * list of options is searched by typing, a slider moves, and text scrolls. An open
+ * list keeps every key, because Escape closes it.
  */
-export type Control = "press" | "list" | "slider" | "scroll" | null;
+export type Control = "press" | "list" | "open list" | "slider" | "scroll" | null;
 
 const keys = new Map<string, Shortcut>([
   [" ", "playOrPause"],
@@ -38,7 +39,11 @@ const keysWithShift = new Map<string, Shortcut>([
   ["ArrowDown", "turnDown"],
 ]);
 
-const notRepeated = new Set<Shortcut>(["playOrPause", "followOwn", "overview"]);
+/**
+ * Only these go on while a key is held. The rest change the whole picture at once,
+ * which would flash at the speed that the keyboard repeats.
+ */
+const repeated = new Set<Shortcut>(["turnLeft", "turnRight", "turnUp", "turnDown", "zoomIn", "zoomOut"]);
 
 /** For the help. The camera ones are last, and the rest are in the spec. */
 export const shortcutHelp: readonly { keys: string[]; action: string }[] = [
@@ -58,7 +63,7 @@ export function shortcutFor(press: Press, control: Control): Shortcut | null {
   if (isForBrowser(press) || isForControl(key, control)) return null;
   const isArrow = key.startsWith("Arrow");
   const shortcut = (isArrow && shiftKey ? keysWithShift : keys).get(key.length === 1 ? key.toLowerCase() : key);
-  return shortcut && !(repeat && notRepeated.has(shortcut)) ? shortcut : null;
+  return shortcut && (!repeat || repeated.has(shortcut)) ? shortcut : null;
 }
 
 /** Some keyboards need Alt, or AltGr, which can count as Ctrl and Alt, to type a bracket. */
@@ -77,7 +82,9 @@ function isForControl(key: string, control: Control) {
       return key === " " || key === "ArrowUp" || key === "ArrowDown";
     case "list":
       // Options don't start with these, so typing them wouldn't find any.
-      return ![",", ".", "[", "]"].includes(key);
+      return ![",", ".", "[", "]", "Escape"].includes(key);
+    case "open list":
+      return true;
     case null:
       return false;
   }

@@ -103,7 +103,7 @@
   color: #ffd58a;
 }
 
-@media (max-width: 70rem) {
+@media (max-width: 75rem) {
   .reading {
     inset: 7.375rem 0.625rem 12.625rem;
     flex-direction: column;
@@ -133,7 +133,7 @@
 /* Phones, either way up. The space at the bottom is for the timeline in index.css. */
 @media (max-width: 40rem), (max-height: 30rem) {
   .reading {
-    inset: 8.125rem 0.125rem 15rem;
+    inset: 8.5rem 0.125rem 15rem;
   }
 }
 
