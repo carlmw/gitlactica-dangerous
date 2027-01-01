@@ -12,7 +12,7 @@ How each item in the [spec's](https://github.com/carlmw/gitlactica-dangerous/iss
 | 6 | Every case in the small dataset has a test | Passes | `history/datasets.test.ts` checks that each case is there, and `galaxy/commits.test.ts` what happens in it |
 | 7 | A copied address restores everything | Passes | `address.test.ts`, and `galaxy.spec.ts` and `follow.spec.ts` in a browser |
 | 8 | Laptop performance targets | Frame rates pass. The rest wasn't measured on the laptop | See [Performance](#performance) |
-| 9 | Works by keyboard alone, and respects reduced motion | Unit tests pass. The browser tests haven't run, and panning has no shortcut | See [Accessibility](#accessibility) |
+| 9 | Works by keyboard alone, and respects reduced motion | Passes, except that panning has no shortcut | See [Accessibility](#accessibility) |
 | 10 | `ASSETS.md` covers every outside asset | Passes | Read through. No image, model, font or sound files are in the repo, and the only outside asset is the language colours |
 | 11 | Carl has watched the typical dataset and is happy | Not part of this | [Issue 14](https://github.com/carlmw/gitlactica-dangerous/issues/14) |
 
@@ -61,7 +61,8 @@ What colour shows, and what else shows it:
 
 ## Still to check
 
-- **The browser tests for accessibility haven't run yet.** The machine this was written on couldn't download a browser. They run on every pull request. Until then, colour contrast and the phone layouts are unconfirmed. Without a browser, axe found no other problems in the app's or the credits page's HTML.
+- **Contrast of words over the picture.** axe found no contrast problems, but it can't always judge words over a moving picture, and the test doesn't list the ones it couldn't judge. They need a look by eye.
+- **A real phone.** The layouts pass in Chromium at phone sizes, but nobody has tried them on a phone.
 - **Panning has no keyboard shortcut.** Choosing a planet, or turning and zooming, reaches every planet and ship without it.
 - **Safari and Firefox**, which the [renderer decision](adr/0001-renderer.md) asks for before stage 1 is finished.
 - **Going to a date and changing speed on the laptop.**
