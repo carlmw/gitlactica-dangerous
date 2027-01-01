@@ -2,6 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { buildSchedule, dateAt } from "../src/galaxy/schedule";
 import { datasets } from "../src/history/datasets";
 import { HOUR } from "../src/settings";
+import { galaxyPicture, waitUntilDrawn } from "./drawn";
 
 const small = datasets.small.create();
 const schedule = buildSchedule(small, { speed: HOUR, skipsQuiet: false });
@@ -12,13 +13,7 @@ async function openDuring(page: Page, message: string, seconds: number) {
   if (!action) throw new Error(`No commit called ${message}`);
   const date = new Date(dateAt(schedule, action.actsAt + seconds)).toISOString();
   await page.goto(`/?dataset=small&speed=1h&skip=off&planet=${action.commit.repoId}&date=${date}`);
-  await expect(page.locator("canvas")).toBeVisible();
-}
-
-/** The part above the controls, once it has stopped changing. */
-async function picture(page: Page) {
-  await page.waitForTimeout(1500);
-  return page.screenshot({ clip: { x: 0, y: 80, width: 1280, height: 480 } });
+  await waitUntilDrawn(page);
 }
 
 for (const [name, message] of [
@@ -27,12 +22,12 @@ for (const [name, message] of [
 ] as const) {
   test(`${name} stays still while paused, and looks the same when opened again`, async ({ page }) => {
     await openDuring(page, message, 1);
-    const during = await picture(page);
-    expect((await picture(page)).equals(during)).toBe(true);
+    const during = await galaxyPicture(page);
+    expect((await galaxyPicture(page)).equals(during)).toBe(true);
     await openDuring(page, message, 1.4);
-    expect((await picture(page)).equals(during)).toBe(false);
+    expect((await galaxyPicture(page)).equals(during)).toBe(false);
     await openDuring(page, message, 1);
-    expect((await picture(page)).equals(during)).toBe(true);
+    expect((await galaxyPicture(page)).equals(during)).toBe(true);
   });
 }
 

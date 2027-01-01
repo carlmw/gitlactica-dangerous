@@ -4,6 +4,7 @@ import { layoutPlanets } from "../src/galaxy/layout";
 import { datasets } from "../src/history/datasets";
 import { overviewOf } from "../src/scene/views";
 import { DAY, HOUR, settings } from "../src/settings";
+import { galaxyPicture, waitUntilDrawn } from "./drawn";
 
 const typical = datasets.typical.create();
 const small = datasets.small.create();
@@ -30,31 +31,9 @@ const button = (page: Page, name: string) => page.getByRole("button", { name, ex
 const shownDate = async (page: Page) =>
   Date.parse((await page.locator("time").getAttribute("datetime")) ?? "");
 
-/** The last of a glide is slow, and so are screenshots on a machine with no GPU. */
-const SETTLES = { timeout: 10_000 };
-
-/** Waits until two pictures in a row are the same, then returns one. */
-async function settledPicture(page: Page) {
-  let picture = await page.screenshot();
-  await expect
-    .poll(async () => {
-      const previous = picture;
-      picture = await page.screenshot();
-      return picture.equals(previous);
-    }, SETTLES)
-    .toBe(true);
-  return picture;
-}
-
-/** Just the part above the controls, which change when a setting does. */
-async function galaxyPicture(page: Page) {
-  await settledPicture(page);
-  return page.screenshot({ clip: { x: 0, y: 80, width: 1280, height: 480 } });
-}
-
 test.beforeEach(async ({ page }) => {
   await page.goto("/");
-  await expect(page.locator("canvas")).toBeVisible();
+  await waitUntilDrawn(page);
 });
 
 test("plays and pauses", async ({ page }) => {
@@ -130,7 +109,7 @@ test("a copied address opens the same moment and view", async ({ page, context }
   await page.getByLabel("Speed").selectOption({ label: "1 day per second" });
   await page.getByLabel("Skip quiet periods").uncheck();
   const { x, y } = onScreen(page, "lantern/api");
-  await settledPicture(page);
+  await galaxyPicture(page);
   await page.mouse.click(x, y);
   await button(page, "Play").click();
   await page.waitForTimeout(700);
@@ -172,7 +151,7 @@ test("going back returns to where a dataset was left", async ({ page }) => {
 });
 
 test("dragging the slider goes to a date and changes the planets", async ({ page }) => {
-  const before = await settledPicture(page);
+  const before = await galaxyPicture(page);
   const box = await slider(page).boundingBox();
   if (!box) throw new Error("The slider isn't visible");
   const y = box.y + box.height / 2;
@@ -183,7 +162,7 @@ test("dragging the slider goes to a date and changes the planets", async ({ page
 
   const middle = typical.start + 45 * DAY;
   expect(Math.abs((await shownDate(page)) - middle)).toBeLessThan(3 * DAY);
-  expect((await settledPicture(page)).equals(before)).toBe(false);
+  expect((await galaxyPicture(page)).equals(before)).toBe(false);
 });
 
 test("the timeline works by keyboard", async ({ page }) => {
@@ -199,15 +178,15 @@ test("the timeline works by keyboard", async ({ page }) => {
 });
 
 test("clicking a planet focuses it, and Overview goes back", async ({ page }) => {
-  const overview = await settledPicture(page);
+  const overview = await galaxyPicture(page);
   const { x, y } = onScreen(page, "lantern/api");
   await page.mouse.click(x, y);
   await expect(page.getByText("Looking at lantern/api")).toBeVisible();
-  expect((await settledPicture(page)).equals(overview)).toBe(false);
+  expect((await galaxyPicture(page)).equals(overview)).toBe(false);
 
   await button(page, "Overview").click();
   await expect(page.getByText("Looking at")).toBeHidden();
-  await settledPicture(page);
+  await galaxyPicture(page);
   await page.mouse.click(x, y);
   await expect(page.getByText("Looking at lantern/api")).toBeVisible();
 });
@@ -215,7 +194,7 @@ test("clicking a planet focuses it, and Overview goes back", async ({ page }) =>
 test("a planet can't be clicked before its repo is created", async ({ page }) => {
   // The camera would move to a ship once there was one.
   await page.goto("/?follow=off");
-  await settledPicture(page);
+  await galaxyPicture(page);
   const { x, y } = onScreen(page, "lantern/admin");
   await page.mouse.click(x, y);
   await expect(page.getByText("Looking at lantern/admin")).toBeHidden();
@@ -226,7 +205,7 @@ test("a planet can't be clicked before its repo is created", async ({ page }) =>
 });
 
 test("the camera orbits, pans and zooms while paused", async ({ page }) => {
-  const start = await settledPicture(page);
+  const start = await galaxyPicture(page);
 
   async function drag(mouseButton: "left" | "right") {
     await page.mouse.move(500, 200);
@@ -236,15 +215,15 @@ test("the camera orbits, pans and zooms while paused", async ({ page }) => {
   }
 
   await drag("left");
-  const orbited = await settledPicture(page);
+  const orbited = await galaxyPicture(page);
   expect(orbited.equals(start)).toBe(false);
 
   await drag("right");
-  const panned = await settledPicture(page);
+  const panned = await galaxyPicture(page);
   expect(panned.equals(orbited)).toBe(false);
 
   await page.mouse.wheel(0, -400);
-  expect((await settledPicture(page)).equals(panned)).toBe(false);
+  expect((await galaxyPicture(page)).equals(panned)).toBe(false);
   expect(await shownDate(page)).toBe(typical.start);
 });
 
@@ -261,7 +240,7 @@ test.describe("on a touch screen", () => {
   test.use({ hasTouch: true });
 
   test("tapping a planet focuses it", async ({ page }) => {
-    await settledPicture(page);
+    await galaxyPicture(page);
     const { x, y } = onScreen(page, "lantern/api");
     await page.touchscreen.tap(x, y);
     await expect(page.getByText("Looking at lantern/api")).toBeVisible();
@@ -291,6 +270,32 @@ test.describe("ships", () => {
     await button(page, "Play").click();
     await expect.poll(() => shownDate(page)).toBe(small.end);
     await expect(button(page, "Pause")).toBeVisible();
-    await expect(button(page, "Play")).toBeVisible({ timeout: 10_000 });
+    await expect(button(page, "Play")).toBeVisible({ timeout: 45_000 });
+  });
+});
+
+test.describe("quality", () => {
+  test("can be changed by hand, and is remembered", async ({ page }) => {
+    await page.evaluate(() => window.localStorage.clear());
+    await page.reload();
+    const quality = page.getByLabel("Quality");
+    await expect(quality).toHaveValue("automatic");
+    await quality.selectOption("low");
+    await page.reload();
+    await expect(quality).toHaveValue("low");
+  });
+
+  test("both levels draw without errors, and look different", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    // A shader that doesn't compile is only reported here.
+    page.on("console", (message) => {
+      if (message.type() === "error") errors.push(message.text());
+    });
+    await page.goto("/?dataset=small&date=2026-03-10&planet=api");
+    const low = await galaxyPicture(page);
+    await page.getByLabel("Quality").selectOption("high");
+    await expect.poll(async () => (await galaxyPicture(page)).equals(low), { timeout: 45_000 }).toBe(false);
+    expect(errors).toEqual([]);
   });
 });

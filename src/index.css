@@ -25,7 +25,13 @@ select {
   outline-offset: 2px;
 }
 
-.dataset,
+.dataset {
+  display: flex;
+  align-items: center;
+  gap: 0.75em;
+}
+
+.options,
 .focus,
 .timeline {
   position: fixed;
@@ -59,9 +65,19 @@ select {
   max-width: 12rem;
 }
 
-.dataset {
+.options {
   top: 1rem;
   right: 1rem;
+}
+
+.frame-rate {
+  position: fixed;
+  top: 4.75rem;
+  left: 50%;
+  width: min(26rem, 100% - 2rem);
+  padding: 0.5rem;
+  background: rgb(8 12 20 / 85%);
+  transform: translateX(-50%);
 }
 
 .timeline {
@@ -192,5 +208,23 @@ select {
   .follow select {
     flex: 1;
     min-width: 0;
+  }
+}
+
+/* The quality shrinks to fit beside the overview button and the dataset. */
+@media (max-width: 40rem) {
+  .options {
+    max-width: calc(100% - 9.5rem);
+    gap: 0.5em;
+  }
+
+  .options select {
+    min-width: 0;
+    padding: 0 0.5em;
+  }
+
+  .options > select {
+    flex: 1 1 4rem;
+    width: 4rem;
   }
 }
