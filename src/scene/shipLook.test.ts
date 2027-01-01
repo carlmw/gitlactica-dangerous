@@ -12,7 +12,7 @@ const ada: Person = { id: "ada", name: "Ada", login: null, kind: "human" };
 const robot: Person = { id: "robot", name: "Robot", login: null, kind: "bot" };
 const people = [ada, robot];
 const shipOf = (person: Person, changes: Partial<Ship> = {}): Ship => ({
-  person, position: [0, 0, 0], direction: [0, 0, 1], up: [0, 1, 0], phase: "orbit", progress: 0, repoId: "api", visit: null,
+  person, position: [0, 0, 0], direction: [0, 0, 1], up: [0, 1, 0], phase: "orbit", progress: 0, repoId: "api", headingFor: null, mayFlash: true, visit: null,
   ...changes,
 });
 const posesOf = (ships: Ship[]) =>
@@ -93,6 +93,18 @@ test("a streak and a flash only show for a jump", () => {
   expect(during({ phase: "jump", progress: 0.05 })).toEqual([1, 1]);
   expect(during({ phase: "jump", progress: 0.5 })).toEqual([1, 0]);
   expect(during({ phase: "enter", progress: 0.05 })).toEqual([0, 1]);
+});
+
+test("a jump doesn't flash when it mustn't, or for people who ask for less motion", () => {
+  const look = createShipLook(people, "high");
+  const during = (changes: Partial<Ship>, isCalm: boolean) => {
+    const ships = [shipOf(ada, { phase: "jump", ...changes })];
+    look.draw(ships, posesOf(ships), bright, 0, isCalm);
+    const { streaks, rings, hulls } = drawnBy(look);
+    return [streaks!.length, rings!.length, hulls!.length > 0];
+  };
+  expect(during({ progress: 0.05, mayFlash: false }, false)).toEqual([1, 0, true]);
+  for (const progress of [0, 0.05, 0.5, 0.95]) expect(during({ progress }, true)).toEqual([0, 0, true]);
 });
 
 test("low quality has every effect, with fewer sparks", () => {

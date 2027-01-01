@@ -19,7 +19,25 @@ export function followView(
   turn: number,
   aspect: number,
 ): View {
-  const target = targetOf(ship, positions);
+  return viewFromAbove(targetOf(ship, positions), turn, aspect);
+}
+
+/**
+ * Follows a ship without moving, for people that motion makes ill. It looks at the
+ * ship's planet, with the whole orbit in shot. As a jump starts, it cuts to where
+ * the ship is going. Null if that isn't a planet.
+ */
+export function calmFollowView(
+  { repoId, headingFor }: Pick<Ship, "repoId" | "headingFor">,
+  positions: Map<string, Vector>,
+  turn: number,
+  aspect: number,
+): View | null {
+  const planet = positions.get(repoId ?? headingFor ?? "");
+  return planet ? viewFromAbove(planet, turn, aspect) : null;
+}
+
+function viewFromAbove(target: Vector, turn: number, aspect: number): View {
   const distance = distanceToFit(radius, aspect);
   const rise = (angle * Math.PI) / 180;
   const back = distance * Math.cos(rise);

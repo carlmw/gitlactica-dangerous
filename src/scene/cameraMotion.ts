@@ -3,7 +3,7 @@ import type { Vector } from "../galaxy/layout";
 import type { Ship } from "../galaxy/ships";
 import { settings } from "../settings";
 import type { CameraGoal } from "./CameraRig";
-import { followView, turnOf } from "./followView";
+import { calmFollowView, followView, turnOf } from "./followView";
 import { focusOn, overviewOf, type View, viewBetween } from "./views";
 
 type Frame = {
@@ -36,11 +36,14 @@ const MOVED = 1e-5;
  *
  * Call `update` once a frame, then `settled` with where the camera ended up. If
  * it is anywhere else at the next frame, someone has moved it by hand.
+ *
+ * If it `isCalm`, it cuts from one still view to another and never flies.
  */
 export function createCameraMotion(
   positions: Map<string, Vector>,
-  flightSeconds: number = settings.camera.flightSeconds,
+  { isCalm = false }: { isCalm?: boolean } = {},
 ) {
+  const flightSeconds = isCalm ? 0 : settings.camera.flightSeconds;
   let goal: CameraGoal = { kind: "overview" };
   let nextGoal: CameraGoal | null = goal;
   let hasOpened = false;
@@ -54,6 +57,10 @@ export function createCameraMotion(
   let start: View = { position: [0, 0, 1], target: [0, 0, 0] };
 
   function viewOf(ship: Ship | undefined, drawnAt: Vector, aspect: number): View {
+    if (ship && isCalm) {
+      const view = calmFollowView(ship, positions, turnOf(start), aspect);
+      return view ?? overviewOf([...positions.values()], aspect);
+    }
     if (ship) {
       const view = followView(ship, positions, turnOf(start), aspect);
       return moveView(moveView(view, ship.position, -1), drawnAt, 1);
@@ -96,7 +103,7 @@ export function createCameraMotion(
         flight = null;
       } else if (isThere !== wasThere) {
         fly(flightSeconds, shipLead);
-      } else if (isThere && current !== schedule) {
+      } else if (isThere && current !== schedule && !isCalm) {
         // The ship moves to its new place in this time, and the camera goes with it.
         const from = moveView(view, drawnAt, -1);
         flight = { from, seconds: 0, length: settings.ships.blendSeconds, lead: 1, rides: true };

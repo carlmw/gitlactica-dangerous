@@ -37,8 +37,8 @@ function placeInShot(view: View, aspect: number, point: Vector) {
 }
 
 /** Runs the camera as the scene does, for one person. */
-function follow(personId: string, aspect = 16 / 9, on = schedule) {
-  const motion = createCameraMotion(on.positions);
+function follow(personId: string, aspect = 16 / 9, on = schedule, options = {}) {
+  const motion = createCameraMotion(on.positions, options);
   motion.goTo({ kind: "ship", personId });
   const drawShips = createShipPoses(on.positions);
   let current = on;
@@ -279,13 +279,52 @@ test("focusing on a planet looks at it, whatever the ships do", () => {
   expect(camera.view).toEqual(view);
 });
 
-test("a flight that takes no time is a cut", () => {
-  const motion = createCameraMotion(schedule.positions, 0);
-  const frame = { ships: [], poses: new Map(), schedule, aspect: 1, seconds: 0 };
-  const first = motion.update({ ...frame, view: { position: [0, 0, 1], target: [0, 0, 0] } })!;
-  motion.settled(first);
-  motion.goTo({ kind: "planet", repoId: "web" });
-  expect(motion.update({ ...frame, view: first })!.target).toEqual(schedule.positions.get("web"));
+describe("when calm", () => {
+  /** The camera's view at every step of a stretch of Ada's timeline. */
+  function viewsOf(from: number, to: number) {
+    const camera = follow("ada", 16 / 9, schedule, { isCalm: true });
+    const views: { view: View; ship: Ship | null; time: number }[] = [];
+    for (let time = from; time < to; time += 1 / 30) {
+      const { ship } = camera.frame(time, 1 / 30);
+      views.push({ view: camera.view, ship, time });
+    }
+    return views;
+  }
+
+  test("going to a planet is a cut", () => {
+    const motion = createCameraMotion(schedule.positions, { isCalm: true });
+    const frame = { ships: [], poses: new Map(), schedule, aspect: 1, seconds: 1 / 60 };
+    const first = motion.update({ ...frame, view: { position: [0, 0, 1], target: [0, 0, 0] } })!;
+    motion.settled(first);
+    motion.goTo({ kind: "planet", repoId: "web" });
+    expect(motion.update({ ...frame, view: first })!.target).toEqual(schedule.positions.get("web"));
+  });
+
+  test("following a ship never moves the camera, except to cut once a trip", () => {
+    const views = viewsOf(0, schedule.duration);
+    const cuts = views.filter(({ view }, i) => i > 0 && distance(view.position, views[i - 1]!.view.position) > 0);
+    // One for each trip, and one when the last is out of the galaxy.
+    expect(cuts.length).toBeGreaterThan(0);
+    expect(cuts.length).toBeLessThanOrEqual(ada.stays.length + 1);
+    cuts.slice(1).forEach(({ time }, i) => expect(time - cuts[i]!.time).toBeGreaterThan(1));
+  });
+
+  test("the ship is in shot whenever it is near a planet", () => {
+    for (const { view, ship } of viewsOf(0, schedule.duration)) {
+      if (ship?.repoId) expect(placeInShot(view, 16 / 9, ship.position)).toBeLessThan(1);
+    }
+  });
+
+  test("a new schedule is a cut", () => {
+    const time = timeIn("orbit");
+    const camera = follow("ada", 16 / 9, schedule, { isCalm: true });
+    camera.frame(time, 1 / 60);
+    camera.use(buildSchedule(small, { speed: HOUR, skipsQuiet: true }));
+    camera.frame(time, 1 / 60);
+    const { view } = camera;
+    for (let i = 0; i < 40; i++) camera.frame(time, 1 / 60);
+    expect(camera.view).toEqual(view);
+  });
 });
 
 test("following anyone, or nobody, gives the same dates and the same galaxy", () => {

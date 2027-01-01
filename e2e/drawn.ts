@@ -26,7 +26,7 @@ export async function galaxyPicture(page: Page) {
 }
 
 /** Frames can be slower than screenshots, so this waits for new ones to be drawn first. */
-async function nextPicture(page: Page) {
+export async function nextPicture(page: Page) {
   await page.evaluate(async () => {
     for (let frames = 0; frames < 3; frames++) await new Promise(requestAnimationFrame);
   });

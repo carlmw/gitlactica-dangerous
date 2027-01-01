@@ -17,7 +17,7 @@ type Options = {
 
 function read({ history = createSmall(), at = history.start, repoId = null, personId = null }: Options) {
   const player = createPlayer(history, { speed: 6 * HOUR, skipsQuiet: true }, at);
-  const html = renderToString(<Reading player={player} repoId={repoId} personId={personId} />);
+  const html = renderToString(<Reading player={player} repoId={repoId} personId={personId} onLook={() => {}} />);
   return html.replaceAll("<!-- -->", "");
 }
 

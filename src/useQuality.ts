@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import { browserStorage } from "./browserStorage";
 import { type Quality, type QualityChoice, readChoice, saveChoice } from "./quality";
 
 /** The quality to draw at: what was chosen by hand, or what suits this device. */
@@ -22,13 +23,4 @@ export function useQuality() {
       if (choice === "automatic") setIsSlow(true);
     }, [choice]),
   };
-}
-
-/** Even reading `localStorage` throws when a browser is set to block it. */
-function browserStorage() {
-  try {
-    return typeof window === "undefined" ? undefined : window.localStorage;
-  } catch {
-    return undefined;
-  }
 }

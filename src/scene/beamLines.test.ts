@@ -14,16 +14,16 @@ const pose = { position: new Vector3(4, 0, 0), quaternion: new Quaternion() };
 const planet = new Vector3(0, 0, 0);
 
 /** The lines for one ship at 4 units from a planet at the origin. */
-function linesFor(changes: Change[], { time = 1, radius = 2, isBomb = false } = {}) {
+function linesFor(changes: Change[], { time = 1, radius = 2, isBomb = false, mayFlash = true, isCalm = false } = {}) {
   const commit = { ...small.events[0]!, changes };
   const visit: Visit = {
     repoId: "api", departs: null, leftAt: null, burst: { from: 0, to: 2 }, to: isBomb ? 5 : 2,
     bombs: isBomb ? [{ from: 2, to: 5, commit }] : [],
     actions: [{ commit, landsAt: 0, actsAt: isBomb ? 2 : 0, isBomb }],
   };
-  const ship = { ...galaxyAt(schedule, 30).ships[0]!, visit };
+  const ship = { ...galaxyAt(schedule, 30).ships[0]!, visit, mayFlash };
   const { lines, count } = createBeamLines(1)(
-    [ship], new Map([[ship.person.id, pose]]), new Map([["api", radius]]), new Map([["api", [0, 0, 0]]]), time,
+    [ship], new Map([[ship.person.id, pose]]), new Map([["api", radius]]), new Map([["api", [0, 0, 0]]]), time, isCalm,
   );
   return lines.slice(0, count);
 }
@@ -120,4 +120,12 @@ describe("with real ships", () => {
     expect(seen.size).toBe(1);
     expect(most).toBeGreaterThan(10);
   });
+});
+
+test("nothing may flash if its ship mustn't, or for people who ask for less motion", () => {
+  const mayAll = (options: object) => linesFor(both, options).map(({ mayFlash }) => mayFlash);
+  expect(new Set(mayAll({}))).toEqual(new Set([true]));
+  expect(new Set(mayAll({ mayFlash: false }))).toEqual(new Set([false]));
+  expect(new Set(mayAll({ isCalm: true }))).toEqual(new Set([false]));
+  expect(new Set(mayAll({ isCalm: true, isBomb: true, time: 3 }))).toEqual(new Set([false]));
 });

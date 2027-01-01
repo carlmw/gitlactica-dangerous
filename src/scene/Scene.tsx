@@ -1,10 +1,10 @@
 import { Canvas, useFrame } from "@react-three/fiber";
-import { useRef, useState } from "react";
+import { type RefObject, useRef, useState } from "react";
 import type { Player } from "../player";
 import type { Quality } from "../quality";
 import { settings } from "../settings";
 import { Beams } from "./Beams";
-import { type CameraGoal, CameraRig } from "./CameraRig";
+import { type CameraGoal, type CameraHand, CameraRig } from "./CameraRig";
 import { Labels } from "./Labels";
 import { createRenderer } from "./look/renderer";
 import { Picture } from "./Picture";
@@ -21,17 +21,22 @@ type Props = {
   player: Player;
   goal: CameraGoal;
   quality: Quality;
+  /** For people who ask for less motion. */
+  isCalm: boolean;
+  cameraHandRef: RefObject<CameraHand | null>;
   /** Called when frames take too long. */
   onSlow: () => void;
   onSelect: (repoId: string) => void;
   onFollow: (personId: string) => void;
 };
 
-export function Scene({ player, goal, quality, onSlow, onSelect, onFollow }: Props) {
+export function Scene({ player, goal, quality, isCalm, cameraHandRef, onSlow, onSelect, onFollow }: Props) {
   const posesRef = useRef(new Map<string, ShipPose>());
   const [radii] = useState(createPlanetRadii);
   return (
     <Canvas
+      role="img"
+      aria-label="The galaxy in 3D. The panels describe it in words."
       camera={camera}
       gl={({ canvas }) => createRenderer(canvas as HTMLCanvasElement)}
       // Below 1 is for a page shown smaller than usual, such as when zoomed out.
@@ -40,10 +45,10 @@ export function Scene({ player, goal, quality, onSlow, onSelect, onFollow }: Pro
       {/* First, so that everything after it draws the same moment. */}
       <Clock player={player} />
       <Planets player={player} radii={radii} quality={quality} onSelect={onSelect} />
-      <Ships player={player} posesRef={posesRef} radii={radii} quality={quality} />
-      <Beams player={player} posesRef={posesRef} radii={radii} quality={quality} />
+      <Ships player={player} posesRef={posesRef} radii={radii} quality={quality} isCalm={isCalm} />
+      <Beams player={player} posesRef={posesRef} radii={radii} quality={quality} isCalm={isCalm} />
       <ShipTargets player={player} posesRef={posesRef} radii={radii} onFollow={onFollow} />
-      <CameraRig player={player} posesRef={posesRef} goal={goal} />
+      <CameraRig player={player} posesRef={posesRef} goal={goal} isCalm={isCalm} handRef={cameraHandRef} />
       <Sky quality={quality} />
       {/* After the camera has moved, so that labels stay in place. */}
       <Labels

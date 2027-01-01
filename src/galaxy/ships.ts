@@ -1,5 +1,6 @@
 import type { Person } from "../history/types";
 import { settings } from "../settings";
+import { flashesToSkip, jumpBetween } from "./flashes";
 import { GOLDEN_ANGLE, systemRadius, type Vector } from "./layout";
 import { countWhere } from "./search";
 import { type ShipPlan, tripSeconds, type Visit } from "./visits";
@@ -27,6 +28,10 @@ export type Ship = {
   progress: number;
   /** The planet it is orbiting, leaving or entering orbit at, if any. */
   repoId: string | null;
+  /** The planet that a trip ends at, if any. Null in orbit. */
+  headingFor: string | null;
+  /** Whether its jump, burst or bomb may flash now. Too many nearby would be unsafe. */
+  mayFlash: boolean;
   /** The visit whose burst or bombs are going off now, if any. */
   visit: Visit | null;
 };
@@ -35,6 +40,8 @@ export type Ship = {
 export type ShipSchedule = ShipPlan & {
   /** In order. A trip takes the ship from each one to the next. */
   stays: Stay[];
+  /** See `flashesToSkip`. */
+  skippedFlashes: Set<number>;
 };
 
 /** Time in orbit, or out of sight beyond the galaxy. */
@@ -64,7 +71,7 @@ type Motion = { position: Vector; velocity: Vector };
 
 export function addStays(plans: ShipPlan[], positions: Map<string, Vector>): ShipSchedule[] {
   const reach = Math.max(0, ...[...positions.values()].map(([x, , z]) => Math.hypot(x, z)));
-  const ships = plans.map((plan, index): ShipSchedule => {
+  const ships = plans.map((plan, index) => {
     const angle = index * GOLDEN_ANGLE;
     const [x, z] = [Math.cos(angle), Math.sin(angle)];
     const far = reach + systemRadius + orbitSettings.outsideDistance;
@@ -75,7 +82,8 @@ export function addStays(plans: ShipPlan[], positions: Map<string, Vector>): Shi
     return { ...plan, stays: staysOf(plan, outside) };
   });
   giveOrbits(ships, positions);
-  return ships;
+  const skipped = flashesToSkip(ships);
+  return ships.map((ship, index) => ({ ...ship, skippedFlashes: skipped[index] ?? new Set() }));
 }
 
 function staysOf({ visits, leavesAt }: ShipPlan, outside: Outside) {
@@ -99,7 +107,7 @@ function staysOf({ visits, leavesAt }: ShipPlan, outside: Outside) {
 }
 
 /** Gives each stay the first orbit at its planet that no other ship is using. */
-function giveOrbits(ships: ShipSchedule[], positions: Map<string, Vector>) {
+function giveOrbits(ships: { stays: Stay[] }[], positions: Map<string, Vector>) {
   const planets = new Map(
     [...positions].map(([id, centre], index) => [
       id,
@@ -153,7 +161,7 @@ function spread(index: number) {
  * Where a ship is at a screen time, or null when it is outside the galaxy. This
  * is worked out from the schedule alone, never from an earlier moment.
  */
-export function shipAt({ person, visits, stays }: ShipSchedule, time: number): Ship | null {
+export function shipAt({ person, visits, stays, skippedFlashes }: ShipSchedule, time: number): Ship | null {
   // The last stay whose trip has started.
   const index = countWhere(stays, ({ from }, i) => (stays[i - 1]?.to ?? from) <= time) - 1;
   const stay = stays[index];
@@ -164,13 +172,17 @@ export function shipAt({ person, visits, stays }: ShipSchedule, time: number): S
     if (stay.repoId === null) return null;
     const started = visits[visitsStartedBy(visits, time) - 1];
     const visit = started && time < started.to ? started : null;
-    return { person, ...poseOf(motionAt(stay, time, index)), phase: "orbit", progress: 0, repoId: stay.repoId, visit };
+    const effect = visit && (visit.bombs.findLast(({ from }) => from <= time) ?? visit.burst);
+    return {
+      person, ...poseOf(motionAt(stay, time, index)), phase: "orbit", progress: 0, repoId: stay.repoId,
+      headingFor: null, mayFlash: effect !== null && !skippedFlashes.has(effect.from), visit,
+    };
   }
 
   const previous = stays[index - 1] as Stay;
-  const jumpsAt = previous.to + leaveSeconds;
-  const entersAt = stay.from - enterSeconds;
-  const trip = { person, visit: null };
+  const { jumpsAt, entersAt } = jumpBetween(previous, stay);
+  const nearestEnd = time < (jumpsAt + entersAt) / 2 ? jumpsAt : entersAt;
+  const trip = { person, visit: null, headingFor: stay.repoId, mayFlash: !skippedFlashes.has(nearestEnd) };
   if (time < jumpsAt) {
     const progress = (time - previous.to) / leaveSeconds;
     const pose = poseOf(motionAt(previous, time, index - 1));

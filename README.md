@@ -21,9 +21,30 @@ Then open the address it prints.
 - **Camera:** drag to orbit, right-drag to pan, and scroll to zoom. On a touch screen, use one finger to orbit, and two to pan and zoom.
 - **Ships:** it opens following your ship. Click another ship, or choose a person from the list, to follow them instead. Moving the camera lets you look around, and Return to ship takes you back.
 - **Beams:** glowing drops show code moving, coloured by language. Added code goes from ship to planet, in a green glow. Removed code comes back, in red. A very large commit is a single ball, the change bomb.
-- **Planets:** click one to move in on it, and press Overview to go back. Both stop following.
+- **Planets:** click one, or choose it from the list, to move in on it. Press Overview to go back. Both stop following.
 - **Quality:** this is automatic, and drops from high to low if your device can't keep up. You can also choose one yourself.
 - **Text:** the panels list the latest commits, and describe the ship you're following or the planet you're looking at.
+
+### Keyboard
+
+| Key | Action |
+|---|---|
+| Space | Play or pause |
+| `,` and `.` | Previous or next commit |
+| `[` and `]` | Slower or faster |
+| Left and right | Previous or next planet |
+| `F` | Follow your own ship |
+| Escape | Back to the overview |
+| Shift and an arrow | Turn the camera |
+| `+` and `-` | Zoom in or out |
+
+A list, slider or button that has the focus keeps the keys it needs. The **Keyboard** button shows these in the app, and can turn them off.
+
+### Motion and flashing
+
+If your device is set to reduce motion, the camera cuts from view to view and nothing flashes. For everyone, no planet has more than three flashes near it in any second.
+
+### Data and settings
 
 The made-up data comes in three sizes: small, typical and stress. Each is the same every time. Values to adjust by eye, such as the speed, planet sizes, how ships fly and how bright the star is, are in [`src/settings.ts`](src/settings.ts).
 
@@ -49,6 +70,7 @@ Every pull request runs all of these except `pnpm dev`.
 - [Brief](docs/brief.md): the vision, decisions and open questions
 - [Stage 1 spec](docs/specs/stage-1-moving-galaxy.md): what is being built first
 - [Glossary](CONTEXT.md): what planets, ships, visits and other terms mean
+- [Stage 1 checks](docs/stage-1-checks.md): how each part of the spec's "Done when" list was checked
 - [Decision records](docs/adr/): technical choices and the reasons for them
 
 ## Contributing

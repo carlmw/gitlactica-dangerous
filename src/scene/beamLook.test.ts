@@ -10,7 +10,7 @@ import { createShipPoses } from "./shipPoses";
 
 const line = (changes: Partial<BeamLine>): BeamLine => ({
   kind: "strand", flow: "added", language: "Go", width: 0.05, particles: 12, progress: 0.5,
-  source: new Vector3(4, 0, 0), target: new Vector3(1, 0, 0), ...changes,
+  source: new Vector3(4, 0, 0), target: new Vector3(1, 0, 0), mayFlash: true, ...changes,
 });
 const counts = (look: ReturnType<typeof createBeamLook>) =>
   look.group.children.map((mesh) => (mesh as InstancedMesh).count);
@@ -148,4 +148,18 @@ test("beams on the stress dataset are quick enough to work out every frame", () 
     console.info(`beams on stress: ${(spent / frames).toFixed(3)} ms a frame, at most ${most} shapes`);
     expect(spent / frames).toBeLessThan(2);
   }
+});
+
+test("a beam or bomb that mustn't flash still shows its code, but doesn't light up where it lands", () => {
+  const look = createBeamLook(1, "high");
+  const drawn = (changes: Partial<BeamLine>) => {
+    look.draw([line(changes)], 1);
+    return Object.fromEntries(look.group.children.map((mesh) => [mesh.name, (mesh as InstancedMesh).count]));
+  };
+  for (const progress of [0.1, 0.5, 0.7, 0.9]) {
+    const [glow, bomb] = (["glow", "bomb"] as const).map((kind) => drawn({ kind, progress, mayFlash: false }));
+    expect(glow).toMatchObject({ glows: 1, landings: 0 });
+    expect(bomb).toMatchObject({ bombs: 1, rings: 0, sparks: 0 });
+  }
+  expect(drawn({ kind: "bomb", progress: 0.8 })).toMatchObject({ bombs: 1, rings: 1 });
 });
