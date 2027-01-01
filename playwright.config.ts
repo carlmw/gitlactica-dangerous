@@ -6,6 +6,9 @@ export default defineConfig({
   testDir: "e2e",
   forbidOnly: Boolean(process.env.CI),
   reporter: "list",
+  // Drawing is slow on machines with no GPU, such as CI.
+  timeout: 90_000,
+  expect: { timeout: 15_000 },
   use: {
     baseURL: url,
     trace: "retain-on-failure",
@@ -20,6 +23,8 @@ export default defineConfig({
       name: "chromium",
       use: {
         ...devices["Desktop Chrome"],
+        // Draws a quarter of the pixels, which is much quicker with no GPU.
+        deviceScaleFactor: 0.5,
         // Allows WebGL in software on machines with no GPU, such as CI.
         launchOptions: { args: ["--enable-unsafe-swiftshader"] },
       },

@@ -34,7 +34,8 @@ export function Scene({ player, goal, quality, onSlow, onSelect, onFollow }: Pro
     <Canvas
       camera={camera}
       gl={({ canvas }) => createRenderer(canvas as HTMLCanvasElement)}
-      dpr={[1, settings.quality[quality].pixelRatio]}
+      // Below 1 is for a page shown smaller than usual, such as when zoomed out.
+      dpr={[0.5, settings.quality[quality].pixelRatio]}
     >
       {/* First, so that everything after it draws the same moment. */}
       <Clock player={player} />
