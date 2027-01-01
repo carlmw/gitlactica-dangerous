@@ -31,6 +31,20 @@ for (const [name, message] of [
   });
 }
 
+test("a change bomb draws without errors on high quality", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  // A shader that doesn't compile is only reported here.
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text());
+  });
+  await openDuring(page, "Generate the API client", 1);
+  const low = await galaxyPicture(page);
+  await page.getByLabel("Quality").selectOption("high");
+  await expect.poll(async () => (await galaxyPicture(page)).equals(low), { timeout: 45_000 }).toBe(false);
+  expect(errors).toEqual([]);
+});
+
 test("a commit with no changes plays through without errors", async ({ page }) => {
   const errors: Error[] = [];
   page.on("pageerror", (error) => errors.push(error));

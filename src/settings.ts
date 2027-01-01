@@ -83,9 +83,12 @@ export const settings = {
     ignoredSeconds: 4,
     /** How long the frame rate is measured for, with "measure" in the address. */
     measureSeconds: 30,
-    /** The most pixels drawn for each one on the page, in each direction. */
-    high: { pixelRatio: 2 },
-    low: { pixelRatio: 1 },
+    /**
+     * The most pixels drawn for each one on the page, in each direction, and the
+     * share of sparks drawn. Everything that carries meaning is always drawn.
+     */
+    high: { pixelRatio: 2, sparkShare: 1 },
+    low: { pixelRatio: 1, sparkShare: 0.4 },
   },
   ships: {
     /** The three parts of a trip. */
@@ -113,6 +116,32 @@ export const settings = {
     length: 0.7,
     /** How many times longer a ship is drawn halfway through a jump. */
     jumpStretch: 7,
+    /** How finely hulls are divided into panels. */
+    panelsPerLength: 16,
+    /** How bright a ship's own lights are, and how much it shows in the dark. */
+    lights: 2.5,
+    fill: 0.1,
+  },
+  /** How engines and jumps look. Sizes are in ship lengths. None of it changes how ships move. */
+  engines: {
+    /** How hard engines work in orbit, where 1 is during a jump. */
+    cruise: 0.35,
+    /** How long the flash at each end of a jump takes to rise, and to fade. */
+    flashSeconds: 0.25,
+    flashSize: 2.2,
+    /** How long the plume is at full power. */
+    plumeLength: 1.1,
+    /** The size of the glow round an engine, as a multiple of its width. */
+    glowSize: 1.9,
+    /** How many sparks each engine has, how many times a second each starts again, and its size. */
+    sparks: 10,
+    sparkTurnsPerSecond: 1.3,
+    sparkSize: 0.022,
+    /** How far sparks drift, as a multiple of the plume's length. */
+    sparkReach: 1.6,
+    /** How far the streak reaches behind a jumping ship, and its width. */
+    streakLength: 14,
+    streakWidth: 0.6,
   },
   beams: {
     /** How many languages a burst shows before it groups the rest. */
@@ -137,15 +166,34 @@ export const settings = {
     /** Glows around the code to show which way it goes. */
     addedColour: "#3fb950",
     removedColour: "#f85149",
-    /** How much wider the glow is than the beams in it, and how solid. */
-    glowWidth: 0.05,
-    glowOpacity: 0.3,
+    /** How much wider the glow is than the beams in it, and how bright. */
+    glowWidth: 0.12,
+    glowBrightness: 0.9,
+    /**
+     * How bright code is, where more than 1 glows. Before that, languages are
+     * lifted towards full brightness, so that the darkest have at least the second.
+     */
+    codeBrightness: 1.6,
+    leastBrightness: 0.15,
+    /** The length of the tail behind each particle, as a multiple of the particle's, and how bright. */
+    tailLength: 3,
+    tailBrightness: 0.5,
+    /** The size of the glow where code lands, as a multiple of the width of the beams. */
+    landingSize: 2.5,
     bomb: {
       radius: 0.24,
       /** How far its ring spreads. */
       ringRadius: 1.5,
       /** The width of its trail, as a share of its own. */
       trailWidth: 0.6,
+      /** The size of its halo, as a multiple of its own, and how far it rolls, in radians. */
+      haloSize: 2.2,
+      roll: 7,
+      /** How many sparks gather at the start and fly out at the end, and their size. */
+      sparks: 40,
+      sparkSize: 0.05,
+      /** How far away sparks gather from. */
+      gatherRadius: 0.9,
       /** When it sets off and when it lands, as shares of its time. */
       gatherShare: 0.25,
       landShare: 0.6,

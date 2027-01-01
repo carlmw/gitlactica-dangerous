@@ -1,6 +1,6 @@
 # Frame rates
 
-Both datasets meet their targets.
+Both datasets meet their targets with the cinematic planets, ships and beams.
 
 The targets are from the [spec](https://github.com/carlmw/gitlactica-dangerous/issues/2), on high quality.
 
@@ -9,7 +9,7 @@ The targets are from the [spec](https://github.com/carlmw/gitlactica-dangerous/i
 | Typical | 60 | 120.0 | 8.3 | 9.3 | 9.4 | WebGPU | 3024 × 1724 |
 | Stress | 30 | 120.0 | 8.3 | 9.3 | 9.4 | WebGPU | 3024 × 1724 |
 
-Carl measured these on 31 December 2026 in Chrome 154.0.8037.98, on the same Apple M2 Pro Mac as the renderer check. Both results are probably held at 120 by the display.
+Carl measured these on 1 January 2027 in Chrome 154.0.8037.98, on the same Apple M2 Pro Mac as the renderer check. Both results are probably held at 120 by the display. They match the ones from 31 December 2026, before ships and beams got their cinematic look.
 
 The [renderer check](adr/0001-renderer.md) also met both targets, with a similar scene that wasn't the app.
 

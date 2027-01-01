@@ -11,3 +11,5 @@ Linguist is copyright (c) 2017 GitHub, Inc.
 The colour for other code, `#cccccc`, is our own choice.
 
 Planets, the star, its lens flare and the background are all drawn by our own shaders, in [`src/scene/look`](src/scene/look). They use no textures, old or new.
+
+The ships are our own designs, made in code in [`src/scene/shipDesigns.ts`](src/scene/shipDesigns.ts). Their engines, jumps, beams and change bombs are drawn by our own code and shaders too.
