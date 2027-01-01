@@ -6,6 +6,7 @@ import { parseAssets } from "./assets.ts";
 import { type Bundled, listLibraries } from "./libraries.ts";
 import { renderPage } from "./page.ts";
 
+/** Opens at /credits. On Vercel that needs `cleanUrls`, in vercel.json. */
 const PAGE = "credits.html";
 /** Where Vite lists the libraries in the build. It is removed once it has been read. */
 const LIBRARIES = "libraries.json";

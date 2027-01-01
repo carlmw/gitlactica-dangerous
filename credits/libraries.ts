@@ -21,7 +21,8 @@ export type Additions = {
 
 /** Everything shipped, in order of name. Throws if a licence text is missing. */
 export function listLibraries(bundled: Bundled[], { missingTexts, embedded }: Additions): Library[] {
-  const isShipped = ({ name, version }: Release) => {
+  /** Whether an addition is needed. Throws if it describes another version. */
+  const checkApplies = ({ name, version }: Release) => {
     const releases = bundled.filter((library) => library.name === name);
     if (releases.length === 0) return false;
     if (releases.some((release) => release.version === version)) return true;
@@ -30,7 +31,7 @@ export function listLibraries(bundled: Bundled[], { missingTexts, embedded }: Ad
         "Check what it says is still right, then update the version there.",
     );
   };
-  const added = missingTexts.filter(isShipped);
+  const added = missingTexts.filter(checkApplies);
 
   const packages = bundled.map((library) => {
     const { name, version } = library;
@@ -45,7 +46,7 @@ export function listLibraries(bundled: Bundled[], { missingTexts, embedded }: Ad
     return { ...library, text };
   });
   const copies = embedded
-    .filter(({ within }) => isShipped(within))
+    .filter(({ within }) => checkApplies(within))
     .map(({ within, ...library }) => ({ ...library, within: within.name }));
 
   return [...packages, ...copies].sort((a, b) => a.name.localeCompare(b.name, "en"));

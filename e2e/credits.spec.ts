@@ -3,7 +3,8 @@ import { expect, type Page, test } from "@playwright/test";
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const creditsLink = (page: Page) => page.getByRole("link", { name: "Credits", exact: true });
 const heading = (page: Page) => page.getByRole("heading", { name: "Credits", level: 1 });
-const shownDate = (page: Page) => page.locator("time").getAttribute("datetime");
+const shownDate = async (page: Page) =>
+  Date.parse((await page.locator("time").getAttribute("datetime")) ?? "");
 
 test("going back from the credits returns to the same moment and view", async ({ page }) => {
   await page.goto("/?dataset=small&date=2026-03-10&speed=1d&skip=off&planet=api");
@@ -27,12 +28,12 @@ test("going back returns to where playback was left", async ({ page }) => {
   await page.goto("/?dataset=small&date=2026-03-10&speed=1h");
   await button(page, "Play").click();
   await page.waitForTimeout(700);
-  const left = Date.parse((await shownDate(page)) ?? "");
+  const left = await shownDate(page);
   await creditsLink(page).click();
   await expect(heading(page)).toBeVisible();
   await page.goBack();
   await expect(page.locator("time")).toBeVisible();
-  expect(Date.parse((await shownDate(page)) ?? "")).toBeGreaterThanOrEqual(left);
+  expect(await shownDate(page)).toBeGreaterThanOrEqual(left);
 });
 
 test.describe("without scripts", () => {
