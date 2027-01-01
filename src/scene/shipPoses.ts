@@ -39,7 +39,7 @@ export function createShipPoses(positions: ReadonlyMap<string, Vector>) {
       const id = ship.person.id;
       const pose = poseOf(ship);
       const start = shown.get(id);
-      const move = isNew ? start && moveBetween(start, pose, planets) : moves.get(id);
+      const move = isNew ? start && moveBetween(start, pose, planets, ship) : moves.get(id);
       if (move && share < 1) {
         moving.set(id, move);
         pose.position = move.blend(pose.position, share);
@@ -56,9 +56,11 @@ export function createShipPoses(positions: ReadonlyMap<string, Vector>) {
 const NOT_TURNED = new Quaternion();
 
 /** The turn is measured once. The short way round could change as the ship turns. */
-function moveBetween(from: ShipPose, to: ShipPose, planets: Vector3[]): Move {
+function moveBetween(from: ShipPose, to: ShipPose, planets: Vector3[], { jump }: Ship): Move {
+  // A jumping ship goes a long way meanwhile, either way.
+  const later = jump ? [jump.start, jump.end].map((end) => new Vector3(...end)) : [];
   return {
-    blend: createBlend(from.position, to.position, planets),
+    blend: createBlend(from.position, to.position, planets, later),
     turned: to.quaternion.clone().invert().multiply(from.quaternion),
   };
 }

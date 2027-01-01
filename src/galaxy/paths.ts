@@ -1,0 +1,439 @@
+import { ease } from "../ease";
+import { settings } from "../settings";
+import { GOLDEN_ANGLE, systemRadius, type Vector } from "./layout";
+import { add, cross, dot, lengthOf, scale, unit } from "./vectors";
+
+const { orbits: orbitSettings, ships: shipSettings } = settings;
+const { leaveSeconds, jumpSeconds, enterSeconds } = shipSettings;
+
+const TURN_RATE = (2 * Math.PI) / orbitSettings.period;
+const UP: Vector = [0, 1, 0];
+/** The star, in the middle of the galaxy. */
+const STAR: Vector = [0, 0, 0];
+
+/** Time in orbit, or out of sight beyond the galaxy. */
+export type Stay = {
+  /** Null outside the galaxy. */
+  repoId: string | null;
+  from: number;
+  to: number;
+  /** Null outside the galaxy. */
+  orbit: Orbit | null;
+};
+
+/** A circle around a planet, which the ship goes round at a steady rate. */
+export type Orbit = {
+  centre: Vector;
+  radius: number;
+  /** Two directions at right angles, both in the circle's plane. */
+  along: Vector;
+  across: Vector;
+  /** Its angle from `along` at screen time 0. */
+  angle: number;
+};
+
+/** How a ship gets from one stay to the next. */
+export type Trip = {
+  /** Where the jump starts and ends. */
+  start: Vector;
+  end: Vector;
+  /** The way the ship faces at both ends of the jump. */
+  heading: Vector;
+  /** How much further round its orbit the ship goes while leaving, to get a clear run. */
+  shift: number;
+  /** How far the jump bends to miss things. Worked out when it is first needed. */
+  bend: Vector | null;
+};
+
+/** Where a ship is and the way its nose points, which isn't always the way it is moving. */
+export type Pose = { position: Vector; direction: Vector };
+
+type Place = {
+  centre: Vector;
+  rank: number;
+  /** Other planets close enough to be in the way of ships arriving. */
+  neighbours: Vector[];
+  /** The ships in each ring of orbits, and when each orbit is free. */
+  rings: Stay[][];
+  freeAt: number[];
+};
+
+/**
+ * Plans every trip, and gives each stay the orbit that its ship can slide
+ * straight into. `ships` is filled in, and the trips come back in the same order.
+ *
+ * Trip `i` goes from stay `i` to the next.
+ */
+export function planTrips(ships: { stays: Stay[] }[], positions: Map<string, Vector>): Trip[][] {
+  const places = new Map<string, Place>(
+    [...positions].map(([id, centre], rank) => {
+      const neighbours = [...positions.values()].filter(
+        (other) => other !== centre && lengthOf(add(other, centre, -1)) < RUN_IN + systemRadius,
+      );
+      return [id, { centre, rank, neighbours, rings: [], freeAt: [] }];
+    }),
+  );
+  const reach = Math.max(0, ...[...positions.values()].map(([x, , z]) => Math.hypot(x, z)));
+  const trips: Trip[][] = ships.map(() => []);
+  const arrivals = ships.flatMap(({ stays }, ship) => stays.map((stay, index) => ({ stay, ship, index })));
+  // Each trip starts from the orbit before it, which began earlier. Sorting is
+  // stable, so ships that arrive together are in the history's order.
+  arrivals.sort((a, b) => a.stay.from - b.stay.from);
+  for (const { stay, ship, index } of arrivals) {
+    const { stays } = ships[ship] as { stays: Stay[] };
+    const previous = stays[index - 1];
+    if (!previous) continue; // It starts out of sight.
+    const outside = outsideFor(ship, reach);
+    const place = stay.repoId === null ? undefined : places.get(stay.repoId);
+    const after = stays[index + 1];
+    const next = after && (after.repoId === null ? outside : positions.get(after.repoId));
+    const leftBehind = places.get(previous.repoId ?? "")?.neighbours ?? [];
+    const trip = place
+      ? arriveAt(place, stay, previous, leftBehind, outside, next)
+      : leaveFor(outside, previous, leftBehind);
+    (trips[ship] as Trip[])[index - 1] = trip;
+  }
+  return trips;
+}
+
+/** Each ship comes from its own direction, and goes back that way. */
+function outsideFor(ship: number, reach: number): Vector {
+  const { outsideDistance, outsideHeight } = orbitSettings;
+  const angle = ship * GOLDEN_ANGLE;
+  const far = reach + systemRadius + outsideDistance;
+  return [Math.cos(angle) * far, outsideHeight, Math.sin(angle) * far];
+}
+
+/** A trip out of the galaxy. */
+function leaveFor(end: Vector, from: Stay, leftBehind: Vector[]): Trip {
+  const shift = shiftFor(from, end, leftBehind);
+  const start = startOf(from, shift, end);
+  return { start, end, heading: unit(add(end, start, -1)), shift, bend: null };
+}
+
+/** Chooses an orbit for a stay, and the trip that leads straight into it. */
+function arriveAt(
+  place: Place,
+  stay: Stay,
+  from: Stay,
+  leftBehind: Vector[],
+  outside: Vector,
+  next: Vector | undefined,
+): Trip {
+  const { innermost, spacing, count, tilt, approach } = orbitSettings;
+  const { centre, rank, neighbours, rings, freeAt } = place;
+  let slot = 0;
+  while ((freeAt[slot] ?? -Infinity) > stay.from - enterSeconds) slot++;
+  freeAt[slot] = stay.to + leaveSeconds;
+
+  // The first ships get a height each. Later ones share, and have to keep apart.
+  const ring = slot % count;
+  const radius = innermost + spacing * ((ring * 3) % count);
+  const sharing = ((rings[ring] ??= []) as Stay[]).filter(({ to }) => to + leaveSeconds > stay.from - enterSeconds);
+  rings[ring] = sharing;
+  sharing.push(stay);
+  const others = sharing.slice(0, -1);
+
+  const shift = shiftFor(from, centre, leftBehind);
+  const start = startOf(from, shift, outside);
+  const lean = (((0.4 + (0.6 * (ring + 1)) / count) * tilt * Math.PI) / 180) * ((rank + ring) % 2 ? 1 : -1);
+  const leans = others.length > 0 ? CROWDED_LEANS : [lean, -lean];
+  const choices: Choice[] = [];
+  const tangent = tangentsFrom(start, centre, radius, stay.from);
+  const onwards = next && unit(add(next, centre, -1));
+  for (const each of leans) {
+    for (const side of [1, -1]) {
+      const choice = tangent(side, each);
+      const gap = others.reduce((least, other) => Math.min(least, closest(choice.orbit, other.orbit as Orbit)), Infinity);
+      // Less turning before the next jump is better, but keeping apart comes first.
+      const turn = onwards ? turnBefore(choice.orbit, stay.to, onwards) : 0;
+      choices.push({ ...choice, score: gap < orbitSettings.keepApart ? 100 - gap : turn });
+    }
+  }
+  choices.sort((a, b) => a.score - b.score);
+  const isClear = ({ orbit, heading, score }: Choice) => {
+    if (score >= 100 - orbitSettings.keepApart) return false;
+    const runIn = scale(heading, RUN_IN);
+    const begins = add(add(centre, orbit.along, radius), runIn, -1);
+    return neighbours.every((other) => distanceToLine(other, begins, runIn) >= orbitSettings.missPlanet);
+  };
+  const { orbit, heading } = choices.find(isClear) ?? (choices[0] as Choice);
+  stay.orbit = orbit;
+  const joins = add(centre, orbit.along, radius);
+  return { start, end: add(joins, heading, -approach), heading, shift, bend: null };
+}
+
+type Choice = { orbit: Orbit; heading: Vector; score: number };
+
+/** The length of the first and last parts of a trip, where a jump has no room to bend. */
+const RUN_IN = 20;
+
+/** How far orbits lean when several ships share a height, in radians. */
+const CROWDED_LEANS = Array.from({ length: 9 }, (_, i) => ((i - 4) / 4) * 0.9);
+
+/**
+ * Gives the orbits that a straight line from `start` just touches, each joined
+ * where they touch at time `at`. `side` is which side of the planet it passes.
+ */
+function tangentsFrom(start: Vector, centre: Vector, radius: number, at: number) {
+  const towards = add(centre, start, -1);
+  const distance = lengthOf(towards);
+  const ahead = scale(towards, 1 / distance);
+  const level = unit(cross(ahead, UP));
+  const upright = cross(level, ahead);
+  const sine = radius / distance;
+  const cosine = Math.sqrt(1 - sine * sine);
+  const angle = -TURN_RATE * at;
+  return (side: number, lean: number) => {
+    const sideways = add(scale(level, Math.cos(lean) * side), upright, Math.sin(lean));
+    const along = add(scale(sideways, cosine), ahead, -sine);
+    const heading = add(scale(ahead, cosine), sideways, sine);
+    const orbit: Orbit = { centre, radius, along, across: heading, angle };
+    return { orbit, heading };
+  };
+}
+
+/** How close two ships ever get in orbits of the same size, going round for ever. */
+function closest(a: Orbit, b: Orbit) {
+  const [p, q] = [a, b].map(({ along, across, angle, radius }) => {
+    const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+    return [
+      scale(add(scale(along, cos), across, sin), radius),
+      scale(add(scale(along, -sin), across, cos), radius),
+    ];
+  }) as [[Vector, Vector], [Vector, Vector]];
+  const [u, v] = [add(p[0], q[0], -1), add(p[1], q[1], -1)];
+  const [uu, vv, uv] = [dot(u, u), dot(v, v), dot(u, v)];
+  return Math.sqrt(Math.max((uu + vv) / 2 - Math.hypot((uu - vv) / 2, uv), 0));
+}
+
+/** How far a ship would have to turn to face `onwards`, if it left this orbit at `time`. */
+function turnBefore({ along, across, angle }: Orbit, time: number, onwards: Vector) {
+  const turned = angle + TURN_RATE * (time + leaveSeconds / 2);
+  const facing = Math.cos(turned) * dot(across, onwards) - Math.sin(turned) * dot(along, onwards);
+  return Math.acos(Math.min(Math.max(facing, -1), 1));
+}
+
+/** In radians, in the order to try them. */
+const SHIFTS = [0, 0.15, -0.15, 0.3, -0.3, 0.45, -0.45, 0.6, -0.6, 0.75, 0.9];
+
+/** The smallest change that gives a ship a run at `target` without a planet in the way, or the best there is. */
+function shiftFor(from: Stay, target: Vector, neighbours: Vector[]) {
+  const { orbit } = from;
+  if (!orbit) return 0;
+  let best = { shift: 0, clearance: -Infinity };
+  for (const shift of SHIFTS) {
+    const start = startOf(from, shift, target);
+    const line = unit(add(target, start, -1));
+    const inwards = add(orbit.centre, start, -1);
+    const along = dot(inwards, line);
+    const runOut = scale(line, RUN_IN);
+    const isBlocked = neighbours.some(
+      // The planet it is going to is meant to be there.
+      (other) => other !== target && distanceToLine(other, start, runOut) < orbitSettings.missPlanet,
+    );
+    const beside = along <= 0 ? Infinity : lengthOf(add(inwards, line, -along));
+    const clearance = isBlocked ? Math.min(beside, orbitSettings.clearRun) - 1 : beside;
+    // The line may end up to one side of `target`, in an orbit around it.
+    if (clearance > orbitSettings.clearRun) return shift;
+    if (clearance > best.clearance) best = { shift, clearance };
+  }
+  return best.shift;
+}
+
+/** Where a ship is when it jumps. */
+function startOf(from: Stay, shift: number, outside: Vector) {
+  return from.orbit ? add(from.orbit.centre, outwardsAt(from.orbit, from.to + leaveSeconds, shift), orbitSettings.jumpDistance) : outside;
+}
+
+/** The direction of a ship from its planet. */
+function outwardsAt({ along, across, angle }: Orbit, time: number, shift: number) {
+  const turned = angle + TURN_RATE * time + shift;
+  return add(scale(along, Math.cos(turned)), across, Math.sin(turned));
+}
+
+/** A ship in orbit. */
+export function inOrbit({ centre, radius, along, across, angle }: Orbit, time: number): Pose {
+  const turned = angle + TURN_RATE * time;
+  const [cos, sin] = [Math.cos(turned), Math.sin(turned)];
+  return {
+    position: add(centre, add(scale(along, cos), across, sin), radius),
+    direction: add(scale(along, -sin), across, cos),
+  };
+}
+
+/** Climbs to a higher orbit in the same plane, from `departs`. `progress` goes from 0 to 1. */
+function climb(orbit: Orbit, departs: number, progress: number, shift: number) {
+  const { centre, radius, along, across } = orbit;
+  const rise = orbitSettings.jumpDistance - radius;
+  const angle = orbit.angle + TURN_RATE * (departs + progress * leaveSeconds) + shift * ease(progress);
+  const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+  const outwards = add(scale(along, cos), across, sin);
+  const onwards = add(scale(along, -sin), across, cos);
+  const height = radius + rise * ease(progress);
+  const quickening = (6 * progress * (1 - progress)) / leaveSeconds;
+  return {
+    position: add(centre, outwards, height),
+    onwards,
+    velocity: add(scale(outwards, rise * quickening), onwards, height * (TURN_RATE + shift * quickening)),
+  };
+}
+
+/** How much further a ship will turn to keep turning the same way, in radians. */
+const WITH_ORBIT = 0.5;
+
+/** Goes up to a higher orbit while turning to face the way it will jump. */
+export function leaving({ orbit, to }: Stay, { start, heading, shift }: Trip, progress: number): Pose {
+  if (!orbit) {
+    // It drifts in, already facing the right way.
+    const left = (1 - progress) * leaveSeconds * orbitSettings.outsideSpeed;
+    return { position: add(start, heading, -left), direction: heading };
+  }
+  const { position, onwards } = climb(orbit, to, progress, shift);
+  // The way round is settled as it sets off, so that it can't change partway. It
+  // leans towards the way that the orbit is turning already.
+  const way = Math.sign(cross(orbit.along, orbit.across)[1]) || 1;
+  const turned = way * (progress * leaveSeconds * TURN_RATE + shift * ease(progress));
+  const bias = way * WITH_ORBIT;
+  const atFirst = wrap(yawOf(heading) - yawOf(climb(orbit, to, 0, shift).onwards) - bias) + bias;
+  const expected = atFirst - turned;
+  const turn = expected + wrap(yawOf(heading) - yawOf(onwards) - expected);
+  // It finishes turning a little before it jumps.
+  const share = ease(Math.min(progress / orbitSettings.turnShare, 1));
+  const yaw = yawOf(onwards) + turn * share;
+  const pitch = pitchOf(onwards) + (pitchOf(heading) - pitchOf(onwards)) * share;
+  return {
+    position,
+    direction: [Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)],
+  };
+}
+
+const yawOf = ([x, , z]: Vector) => Math.atan2(x, z);
+const pitchOf = ([, y]: Vector) => Math.asin(Math.min(Math.max(y, -1), 1));
+const wrap = (angle: number) => angle - 2 * Math.PI * Math.round(angle / (2 * Math.PI));
+
+/** Slows down along a straight line, until it is in orbit or out of sight. */
+export function entering({ orbit }: Stay, { end, heading }: Trip, progress: number): Pose {
+  const { approach, outsideSpeed } = orbitSettings;
+  if (!orbit) {
+    return { position: add(end, heading, progress * enterSeconds * outsideSpeed), direction: heading };
+  }
+  const left = 1 - progress;
+  const steady = orbit.radius * TURN_RATE * enterSeconds;
+  return {
+    position: add(end, heading, approach - steady * left - (approach - steady) * left * left),
+    direction: heading,
+  };
+}
+
+/** Nearly a straight line, which starts and ends at the speed of the parts beside it. */
+export function jumping(from: Stay, to: Stay, trip: Trip, progress: number, obstacles: Iterable<Vector>): Pose {
+  const { heading } = trip;
+  const straight = straightJump(from, to, trip);
+  trip.bend ??= bendFor(trip, straight.positionAt, obstacles, [from.orbit?.centre, to.orbit?.centre]);
+  const pace = straight.paceAt(progress);
+  return {
+    position: add(straight.positionAt(progress), trip.bend, bulge(progress)),
+    // The drift left over from its orbit doesn't turn it: only the bend does.
+    direction: pace > 1e-6 ? unit(add(scale(heading, pace), trip.bend, bulging(progress))) : heading,
+  };
+}
+
+/** A jump without its bend. Both functions take its progress, from 0 to 1. */
+function straightJump(from: Stay, to: Stay, { start, end, heading, shift }: Trip) {
+  const { outsideSpeed, approach } = orbitSettings;
+  const before = from.orbit ? climb(from.orbit, from.to, 1, shift).velocity : scale(heading, outsideSpeed);
+  const after = to.orbit ? (2 * approach) / enterSeconds - to.orbit.radius * TURN_RATE : outsideSpeed;
+  const line = add(end, start, -1);
+  const length = lengthOf(line);
+  return {
+    positionAt(t: number) {
+      const first = t * (1 - t) * (1 - t) * jumpSeconds;
+      const last = t * t * (1 - t) * jumpSeconds * after;
+      return add(add(add(start, line, ease(t)), before, first), heading, -last);
+    },
+    paceAt: (t: number) => 6 * t * (1 - t) * length - after * jumpSeconds * t * (2 - 3 * t),
+  };
+}
+
+/** From 0 up to 1 and back. It starts and stops so gently that the ends still line up. */
+function bulge(t: number) {
+  return 256 * (t * (1 - t)) ** 4;
+}
+
+/** How fast `bulge` changes. */
+function bulging(t: number) {
+  return 1024 * (t * (1 - t)) ** 3 * (1 - 2 * t);
+}
+
+/**
+ * The smallest bend that misses every planet and the star, and by plenty if that
+ * is easy. Over the top is best. `ends` are the planets that it goes between,
+ * which it can't keep as far from.
+ */
+function bendFor(
+  { start, end, heading }: Trip,
+  positionAt: (t: number) => Vector,
+  obstacles: Iterable<Vector>,
+  ends: (Vector | undefined)[],
+): Vector {
+  const { bends, missPlanet, missStar, wideBerth, easyBend } = orbitSettings;
+  const line = add(end, start, -1);
+  const most = Math.max(...bends);
+  /** More than the drift from its orbit ever moves it. */
+  const drift = 1;
+  // Only what is near enough to the straight line to matter for any bend.
+  const inWay = [...obstacles]
+    .map((centre) => ({ centre, miss: missPlanet, berth: ends.includes(centre) ? missPlanet : wideBerth }))
+    .concat({ centre: STAR, miss: missStar, berth: missStar })
+    .filter(({ centre, berth }) => distanceToLine(centre, start, line) < berth + most);
+  const isStraight = inWay.every(({ centre, berth }) => distanceToLine(centre, start, line) > berth + drift);
+  if (isStraight) return [0, 0, 0];
+  const points = Array.from({ length: 30 }, (_, i) => ({ place: positionAt((i + 1) / 30), share: bulge((i + 1) / 30) }));
+  /** The least room to spare, beyond how far it must stay and how far it should. Stops early if `isWorse`. */
+  const roomFor = ([bx, by, bz]: Vector, isWorse: (must: number, should: number) => boolean) => {
+    let [must, should] = [Infinity, Infinity];
+    let [x, y, z] = start;
+    for (const { place, share } of points) {
+      // The whole way between points, which are far apart in the middle of a long jump.
+      const [dx, dy, dz] = [place[0] + bx * share - x, place[1] + by * share - y, place[2] + bz * share - z];
+      const squared = dx * dx + dy * dy + dz * dz;
+      for (const { centre, miss, berth } of inWay) {
+        const [ox, oy, oz] = [centre[0] - x, centre[1] - y, centre[2] - z];
+        const along = Math.min(Math.max((ox * dx + oy * dy + oz * dz) / squared, 0), 1);
+        const [ex, ey, ez] = [ox - dx * along, oy - dy * along, oz - dz * along];
+        const distance = Math.sqrt(ex * ex + ey * ey + ez * ez);
+        must = Math.min(must, distance - miss);
+        should = Math.min(should, distance - berth);
+      }
+      if (isWorse(must, should)) break;
+      x += dx;
+      y += dy;
+      z += dz;
+    }
+    return { must, should };
+  };
+
+  const sideways = unit(cross(heading, UP));
+  const over = cross(sideways, heading);
+  let best = { bend: [0, 0, 0] as Vector, ...roomFor([0, 0, 0], () => false) };
+  const isWorse = (must: number, should: number) => should < 0 && (best.must >= 0 || must <= best.must);
+  for (const size of bends) {
+    if (best.should >= 0 || (best.must >= 0 && size > easyBend)) break;
+    for (const eighth of [0, 4, 2, 6, 1, 7, 3, 5]) {
+      const angle = (eighth * Math.PI) / 4;
+      const bend = scale(add(scale(over, Math.cos(angle)), sideways, Math.sin(angle)), size);
+      const room = roomFor(bend, isWorse);
+      if (room.should >= 0) return bend;
+      if (room.must > best.must && best.must < 0) best = { bend, ...room };
+    }
+  }
+  return best.bend;
+}
+
+/** How far a point is from the nearest part of a line that stops at both ends. */
+function distanceToLine([px, py, pz]: Vector, [sx, sy, sz]: Vector, [lx, ly, lz]: Vector) {
+  const [x, y, z] = [px - sx, py - sy, pz - sz];
+  const share = Math.min(Math.max((x * lx + y * ly + z * lz) / (lx * lx + ly * ly + lz * lz), 0), 1);
+  return Math.hypot(x - lx * share, y - ly * share, z - lz * share);
+}

@@ -12,7 +12,7 @@ const ada: Person = { id: "ada", name: "Ada", login: null, kind: "human" };
 const robot: Person = { id: "robot", name: "Robot", login: null, kind: "bot" };
 const people = [ada, robot];
 const shipOf = (person: Person, changes: Partial<Ship> = {}): Ship => ({
-  person, position: [0, 0, 0], direction: [0, 0, 1], up: [0, 1, 0], phase: "orbit", progress: 0, repoId: "api", headingFor: null, mayFlash: true, visit: null,
+  person, position: [0, 0, 0], direction: [0, 0, 1], up: [0, 1, 0], phase: "orbit", progress: 0, repoId: "api", headingFor: null, jump: null, mayFlash: true, visit: null,
   ...changes,
 });
 const posesOf = (ships: Ship[]) =>
