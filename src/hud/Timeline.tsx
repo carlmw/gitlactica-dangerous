@@ -1,4 +1,4 @@
-import { useMemo, useSyncExternalStore } from "react";
+import { type ReactNode, useMemo, useSyncExternalStore } from "react";
 import type { Direction } from "../galaxy/playback";
 import type { Player } from "../player";
 import { settings } from "../settings";
@@ -10,16 +10,18 @@ type Props = { player: Player };
 type TimelineProps = Props & {
   /** Called before the page is left for the credits. */
   onLeave: () => void;
+  /** Goes beside the link to the credits. */
+  children: ReactNode;
 };
 
-export function Timeline({ player, onLeave }: TimelineProps) {
+export function Timeline({ player, onLeave, children }: TimelineProps) {
   return (
     <div className="timeline">
       <div className="transport" role="group" aria-label="Playback">
-        <StepButton player={player} direction="backwards" label="Previous commit" />
-        <PlayButton player={player} direction="backwards" label="Play backwards" />
-        <PlayButton player={player} direction="forwards" label="Play" />
-        <StepButton player={player} direction="forwards" label="Next commit" />
+        <StepButton player={player} direction="backwards" label="Previous" rest=" commit" />
+        <PlayButton player={player} direction="backwards" />
+        <PlayButton player={player} direction="forwards" />
+        <StepButton player={player} direction="forwards" label="Next" rest=" commit" />
         <PaceControls player={player} />
       </div>
       <div className="date">
@@ -31,35 +33,42 @@ export function Timeline({ player, onLeave }: TimelineProps) {
           <ShownDate player={player} />
           <SkippingSign player={player} />
         </div>
-        <a className="credits" href="/credits" onClick={onLeave}>
-          Credits
-        </a>
+        <div className="extras">
+          {children}
+          <a href="/credits" onClick={onLeave}>
+            Credits
+          </a>
+        </div>
       </div>
     </div>
   );
 }
 
-type ButtonProps = Props & { direction: Direction; label: string };
+type ButtonProps = Props & { direction: Direction };
 
 /** Becomes a pause button while playing in its direction. */
-function PlayButton({ player, direction, label }: ButtonProps) {
+function PlayButton({ player, direction }: ButtonProps) {
   const isActive = usePlayer(player, () => {
     const playback = player.getPlayback();
     return playback.isPlaying && playback.direction === direction;
   });
   return (
     <button type="button" onClick={() => (isActive ? player.pause() : player.play(direction))}>
-      {isActive ? "Pause" : label}
+      {isActive ? "Pause" : direction === "forwards" ? "Play" : <><span className="long">Play </span>backwards</>}
     </button>
   );
 }
 
+/** `rest` is left out of what is shown on small screens, but not of the button's name. */
+type StepProps = ButtonProps & { label: string; rest: string };
+
 /** Stays focusable when there is nowhere to go, so that keyboard users keep their place. */
-function StepButton({ player, direction, label }: ButtonProps) {
+function StepButton({ player, direction, label, rest }: StepProps) {
   const canStep = usePlayer(player, () => player.canStep(direction));
   return (
     <button type="button" aria-disabled={!canStep} onClick={() => player.step(direction)}>
       {label}
+      <span className="long">{rest}</span>
     </button>
   );
 }
@@ -69,7 +78,7 @@ function PaceControls({ player }: Props) {
   return (
     <>
       <label>
-        Speed{" "}
+        <span className="long">Speed </span>
         <select
           value={speed}
           onChange={(event) => player.changeSettings({ speed: Number(event.target.value) })}
@@ -81,13 +90,13 @@ function PaceControls({ player }: Props) {
           ))}
         </select>
       </label>
-      <label className="skip">
+      <label className="check">
         <input
           type="checkbox"
           checked={skipsQuiet}
           onChange={(event) => player.changeSettings({ skipsQuiet: event.target.checked })}
         />
-        Skip quiet periods
+        Skip quiet<span className="long"> periods</span>
       </label>
     </>
   );

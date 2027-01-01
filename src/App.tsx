@@ -6,6 +6,7 @@ import { type DatasetId, datasets as builtIn, loadDataset } from "./history/data
 import { DataError } from "./hud/DataError";
 import { DatasetPicker } from "./hud/DatasetPicker";
 import { FrameRate } from "./hud/FrameRate";
+import { Options } from "./hud/Options";
 import { QualityPicker } from "./hud/QualityPicker";
 import { useQuality } from "./useQuality";
 
@@ -56,7 +57,8 @@ export function App({ datasets = builtIn, search = "" }: Props) {
   }
 
   return (
-    <>
+    <main>
+      <h1 className="unseen">Gitlactica</h1>
       {loaded.ok ? (
         <GalaxyView
           key={openings}
@@ -69,11 +71,11 @@ export function App({ datasets = builtIn, search = "" }: Props) {
       ) : (
         <DataError errors={loaded.errors} />
       )}
-      <div className="options">
+      <Options>
         <QualityPicker choice={choice} automatic={automatic} onChoose={choose} />
         <DatasetPicker datasets={datasets} selected={datasetId} onSelect={selectDataset} />
-      </div>
+      </Options>
       {isMeasured && <FrameRate />}
-    </>
+    </main>
   );
 }

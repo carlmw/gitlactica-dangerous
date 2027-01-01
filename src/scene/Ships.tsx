@@ -1,5 +1,6 @@
 import { useFrame } from "@react-three/fiber";
 import { type RefObject, useEffect, useMemo } from "react";
+import type { Vector3 } from "three";
 import type { Player } from "../player";
 import type { Quality } from "../quality";
 import type { PlanetRadii } from "./planetRadii";
@@ -14,10 +15,12 @@ type Props = {
   /** How large planets are drawn, because ships go dark in their shadows. */
   radii: PlanetRadii;
   quality: Quality;
+  /** For people who ask for less motion: jumps don't flash. */
+  isCalm: boolean;
 };
 
 /** Draws the ships at the current moment without rendering React. */
-export function Ships({ player, posesRef, radii, quality }: Props) {
+export function Ships({ player, posesRef, radii, quality, isCalm }: Props) {
   const { people } = player.history;
   const { positions } = player.getSchedule();
   const update = useMemo(() => createShipPoses(positions), [positions]);
@@ -30,7 +33,8 @@ export function Ships({ player, posesRef, radii, quality }: Props) {
     const drawnPlanets = radii.drawn(planets);
     const poses = update(ships, player.getSchedule(), seconds);
     posesRef.current = poses;
-    look.draw(ships, poses, (place) => starlightAt(place.toArray(), drawnPlanets), player.getPlayback().screenTime);
+    const lightAt = (place: Vector3) => starlightAt(place.toArray(), drawnPlanets);
+    look.draw(ships, poses, lightAt, player.getPlayback().screenTime, isCalm);
   });
 
   return <primitive object={look.group} />;

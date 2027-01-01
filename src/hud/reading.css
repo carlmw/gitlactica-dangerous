@@ -1,7 +1,9 @@
 /* Only the panels take clicks. The space around them belongs to the galaxy. */
 .reading {
   position: fixed;
-  inset: 4.75rem 1rem 9rem;
+  /* The padding keeps focus rings from being cut off where this scrolls. */
+  inset: 4.375rem 0.625rem 9.125rem;
+  padding: 0.375rem;
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
@@ -16,10 +18,28 @@
   max-height: 100%;
 }
 
+.planet-picker {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 0.5em;
+  min-height: 44px;
+  pointer-events: auto;
+}
+
+.planet-picker select {
+  flex: 1;
+  min-width: 0;
+}
+
 .reading-details {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
+  width: 19.75rem;
+  max-height: calc(100% + 0.75rem);
+  margin: -0.375rem;
+  padding: 0.375rem;
   overflow-y: auto;
 }
 
@@ -83,13 +103,12 @@
   color: #ffd58a;
 }
 
-@media (max-width: 62.5rem) {
+@media (max-width: 70rem) {
   .reading {
-    inset: 9.75rem 1rem auto;
+    inset: 7.375rem 0.625rem 12.625rem;
     flex-direction: column;
     justify-content: flex-start;
     gap: 0.5rem;
-    max-height: 40vh;
     overflow-y: auto;
   }
 
@@ -98,11 +117,29 @@
     flex: none;
     width: min(19rem, 100%);
     max-height: none;
+    margin: 0;
     overflow: visible;
   }
 
+  .reading-details {
+    padding: 0;
+  }
+
   .commits {
-    max-height: 25vh;
+    max-height: max(6rem, 25vh);
+  }
+}
+
+/* Phones, either way up. The space at the bottom is for the timeline in index.css. */
+@media (max-width: 40rem), (max-height: 30rem) {
+  .reading {
+    inset: 8.125rem 0.125rem 15rem;
+  }
+}
+
+@media (min-width: 40.01rem) and (max-height: 30rem) {
+  .reading {
+    inset: 6.625rem 0.125rem 7.625rem;
   }
 }
 

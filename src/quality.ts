@@ -1,9 +1,8 @@
+import type { Storage } from "./browserStorage";
 import { settings } from "./settings";
 
 export type Quality = "high" | "low";
 export type QualityChoice = "automatic" | Quality;
-
-type Storage = Pick<globalThis.Storage, "getItem" | "setItem">;
 
 const KEY = "quality";
 /** A frame longer than this, in seconds, is probably a pause, such as a hidden tab. */

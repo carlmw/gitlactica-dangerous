@@ -13,10 +13,12 @@ type Props = {
   posesRef: RefObject<Map<string, ShipPose>>;
   radii: PlanetRadii;
   quality: Quality;
+  /** For people who ask for less motion: nothing flashes. */
+  isCalm: boolean;
 };
 
 /** Draws the code moving between ships and planets, without rendering React. */
-export function Beams({ player, posesRef, radii, quality }: Props) {
+export function Beams({ player, posesRef, radii, quality, isCalm }: Props) {
   const shipCount = player.history.people.length;
   const findLines = useMemo(() => createBeamLines(shipCount), [shipCount]);
   const look = useMemo(() => createBeamLook(shipCount, quality), [shipCount, quality]);
@@ -27,7 +29,7 @@ export function Beams({ player, posesRef, radii, quality }: Props) {
     const { ships } = player.getGalaxy();
     const { positions } = player.getSchedule();
     const { screenTime } = player.getPlayback();
-    const { lines, count } = findLines(ships, posesRef.current, radii, positions, screenTime);
+    const { lines, count } = findLines(ships, posesRef.current, radii, positions, screenTime, isCalm);
     look.draw(lines, count);
   });
 

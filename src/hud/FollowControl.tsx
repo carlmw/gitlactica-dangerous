@@ -38,7 +38,7 @@ export function FollowControl({ player, followedId, onFollow, onStop }: Props) {
       </label>
       {followedId !== null && (
         <button type="button" onClick={() => onFollow(followedId)}>
-          Return to ship
+          Return<span className="long"> to ship</span>
         </button>
       )}
       {isAway && <span>{OUTSIDE}</span>}

@@ -116,8 +116,14 @@ export function createShipLook(
 
   return {
     group,
-    /** `lightAt` gives the share of the star that can be seen from a point. */
-    draw(ships: Ship[], poses: ReadonlyMap<string, ShipPose>, lightAt: (place: Vector3) => number, time: number) {
+    /**
+     * `lightAt` gives the share of the star that can be seen from a point. With
+     * `isCalm`, jumps have no flashes and no streak.
+     */
+    draw(
+      ships: Ship[], poses: ReadonlyMap<string, ShipPose>, lightAt: (place: Vector3) => number, time: number,
+      isCalm = false,
+    ) {
       for (const pool of all) pool.clear();
       for (const { mesh } of hulls) for (let i = 0; i < mesh.count; i++) mesh.setMatrixAt(i, HIDDEN);
       for (const ship of ships) {
@@ -130,14 +136,14 @@ export function createShipLook(
         mesh.setMatrixAt(index, at(0, 0, 0, 1, stretch));
         mesh.setColorAt(index, light.setScalar(lightAt(pose.position)));
         for (const each of design.engines) drawEngine(each, thrust, engine, time + index * 0.37);
-        if (streak > 0) {
+        if (streak > 0 && !isCalm) {
           // From its nose to far behind.
           const long = stretch + look.streakLength * streak;
           pools.streaks.add(
             at(0, 0, (1 - long / stretch) / 2, look.streakWidth, long), colour.copy(engine).multiplyScalar(streak),
           );
         }
-        if (flash > 0) {
+        if (flash > 0 && ship.mayFlash && !isCalm) {
           pools.glows.add(at(0, 0, 0, look.flashSize * flash, look.flashSize * flash), colour.copy(engine).multiplyScalar(flash));
           // It closes in as the flash rises, and spreads as it fades.
           const spread = look.flashSize * (1 - 0.6 * flash);

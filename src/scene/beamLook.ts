@@ -88,6 +88,7 @@ export function createBeamLook(shipCount: number, quality: Quality) {
       pools.halos.add(at(line, along, width * look.bomb.haloSize), colour);
       if (along > start) pools.tails.add(at(line, start, width * look.bomb.trailWidth, (along - start) * distance), colour);
     }
+    if (!line.mayFlash) return;
     if (ring > 0) {
       pools.rings.add(at(line, 1, ring * look.bomb.ringRadius), faded.copy(colour).multiplyScalar(glow * 1.5));
       // They fly back out from where it landed, quickly at first.
@@ -127,7 +128,7 @@ export function createBeamLook(shipCount: number, quality: Quality) {
           const colour = flowColours[line.flow];
           if (length > 0) pools.glows.add(at(line, from, line.width, length), faded.copy(colour).multiplyScalar(look.glowBrightness));
           const landing = landingAt(line.progress);
-          if (landing > 0) pools.landings.add(at(line, 1, line.width * look.landingSize), faded.copy(colour).multiplyScalar(landing));
+          if (landing > 0 && line.mayFlash) pools.landings.add(at(line, 1, line.width * look.landingSize), faded.copy(colour).multiplyScalar(landing));
           continue;
         }
         const colour = colourOf(line.language);
