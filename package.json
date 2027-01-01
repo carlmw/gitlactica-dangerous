@@ -4,7 +4,7 @@
   "private": true,
   "description": "A space simulator that visualises git activity across many repos",
   "author": "Carl Whittaker",
-  "license": "ISC",
+  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "https://github.com/carlmw/gitlactica-dangerous.git"

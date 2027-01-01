@@ -1,12 +1,10 @@
 # Outside assets
 
-Everything here that was made by somebody else, and its licence.
+Everything here that was made by somebody else, and its licence. The app's credits page is made from this table, so fill in every column.
 
-| What | Where it is used | Source | Author | Licence |
-|---|---|---|---|---|
-| GitHub's language colours | [`src/languages.ts`](src/languages.ts) | [`languages.yml` in Linguist 9.8.2](https://github.com/github-linguist/linguist/blob/v9.8.2/lib/linguist/languages.yml) | GitHub, Inc. and Linguist's contributors | [MIT](https://github.com/github-linguist/linguist/blob/v9.8.2/LICENSE) |
-
-Linguist is copyright (c) 2017 GitHub, Inc.
+| What | Where it is used | Source | Author | Licence | Copyright |
+|---|---|---|---|---|---|
+| GitHub's language colours | [`src/languages.ts`](src/languages.ts) | [`languages.yml` in Linguist 9.8.2](https://github.com/github-linguist/linguist/blob/v9.8.2/lib/linguist/languages.yml) | GitHub, Inc. and Linguist's contributors | [MIT](https://github.com/github-linguist/linguist/blob/v9.8.2/LICENSE) | Copyright (c) 2017 GitHub, Inc. |
 
 The colour for other code, `#cccccc`, is our own choice.
 
