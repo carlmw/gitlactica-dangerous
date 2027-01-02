@@ -103,7 +103,8 @@ These facts shape the design. They were checked on 30 December 2026.
 
 - **The old data source no longer works.** Playback read commits out of push events. GitHub [removed them in October 2025](https://github.blog/changelog/2025-08-08-upcoming-changes-to-github-events-api-payloads/), and a live request confirmed that a push now has only its before and after commits. Commits need a second request.
 - **The events feed is not a history or a live stream.** It holds [at most 300 events from the last 30 days, delayed by 30 seconds to 6 hours](https://docs.github.com/en/rest/activity/events). Longer timelines need commit history, and live updates need webhooks.
-- **Commit history is cheap in outline and expensive in detail.** One GraphQL request returns many commits with author, date and lines added and removed. It gives no per-file breakdown, so language-coloured beams need a request per commit, or a clone of the repo.
+- **Commit history is cheap in outline and expensive in detail.** One GraphQL request returns many commits with author, date and lines added and removed. It gives no per-file breakdown, so exact languages for a commit need a request of their own, or a clone of the repo.
+- **Pull requests come with their files in bulk.** One GraphQL request for 100 merged pull requests in `facebook/react` returned all 818 file changes, with lines added and removed, for 1 point (checked on 1 January 2027). Many repos don't use pull requests, though: of the last 100 commits on the main branch, 100 came from one in `facebook/react`, but 1 in `sindresorhus/got` and none in `torvalds/linux`.
 - **Requests are limited** to [5,000 points an hour](https://docs.github.com/en/graphql/overview/rate-limits-and-query-limits-for-the-graphql-api) for a typical user. Caching is needed from the start.
 - **PR data is good.** Review decision, CI status, merge readiness and size are all available for satellites and health.
 - **Merging needs a powerful permission.** The merge endpoint requires [write access to repo contents](https://docs.github.com/en/rest/authentication/permissions-required-for-fine-grained-personal-access-tokens), which also allows changing code. GitHub now recommends its [asynchronous merge endpoint](https://docs.github.com/en/rest/pulls/pulls), which supports merge queues.
@@ -159,7 +160,7 @@ Fixtures┘
 Each stage should be worth using by itself.
 
 1. **Moving galaxy, fake data.** A few planets, ships and beams driven by a fixture, with play, pause, rewind and speed. This tests the principle, the renderer and the movement that caused trouble before.
-2. **Real history.** Sign in, choose repos and replay a period.
+2. **Real history.** Sign in and move through all your history, with a system for each user or org you contributed to. See [Stage 2](#stage-2).
 3. **Pull requests and health.** Satellites and planet condition.
 4. **Live.** Webhooks feed the same event list.
 5. **Merge.** Act on a satellite, with a clear confirmation step.
@@ -182,13 +183,32 @@ Made by Carl on 30 December 2026.
 | Who do you follow? | **Your own ship, by default** | The camera stays with your ship while everyone else flies around it. |
 | What is the look? | **Cinematic realism** | More graphics work, and new models and textures with clear licences. |
 
+### Stage 2
+
+Settled with Carl on 1 January 2027, before writing the spec.
+
+| Question | Decision | What follows |
+|---|---|---|
+| What do ships deliver? | **Merged pull requests, and commits pushed straight to the main branch** | A pull request arrives when it merges, brought by its author's ship. Commits that came from one are left out, so nothing counts twice. Direct pushes use the repo's main language until their own is loaded. The change bomb's 1,000-line limit needs raising, because pull requests are larger than commits. |
+| Which repos appear? | **All of them, in a system for each user or org** | There is nothing to pick. Stage 1's layout puts every planet around one star, so it has to change. |
+| What does planet size measure? | **Estimated lines** | Today's size in bytes is turned into lines, then worked backwards through each delivery. It is rough, so it sets how big a planet looks and is never shown as a number. |
+| How far back does the timeline go? | **All history, on one slider** | It opens on the last 90 days, and older work loads in the background or when you go there. Ships are planned in fixed blocks of time, each starting from the few weeks before it, so a date looks the same whatever loaded first. Older planet sizes are estimates until everything since has loaded. The slider needs to zoom, and playback needs a faster speed. |
+| Are private repos included? | **Yes, for people who can see them on GitHub** | To anyone else they don't exist, with no hint that something is missing. Private data stays out of the shared cache, and access is checked each time it loads. The same address can show two people different scenes. |
+| How do we get access? | **A GitHub App with read-only access** | An org's private repos appear once an admin approves the app, and the app should explain this. The alternatives either need approval too or need a token that can change code. |
+
+**Assumed, and not yet confirmed by Carl:**
+
+- Anyone signed in can view a galaxy of someone's public repos. Signing in means that each person uses their own GitHub allowance.
+- Stage 2 covers every system that you have ever contributed to. Loading more by following other people's ships comes later.
+
+**The long-term goal** is a system for every user and org, with ships jumping between them to reveal the wider galaxy. Two systems are linked when someone has contributed to both.
+
 ## Open questions
 
 None of these block stage 1.
 
-1. **What does planet size measure for real repos?** Current size in bytes is easy to get. Past size has to be reconstructed, for example from lines added and removed. The two won't match exactly. Stage 1 uses lines, because its data is made up. *Settle before stage 2.*
-2. **How far back does the timeline go?** The last 90 days is quick to fetch. Full history probably means cloning repos on the server, which costs more on a public site. *Settle before stage 2.*
-3. **What can the public see?** Options include only your own galaxy, anyone's public repos, or shareable links. Private repos need their own rules. *Settle before stage 2.*
-4. **How does an account with hundreds of repos stay readable?** *Settle before stage 2.*
-5. **What counts as healthy?** *Settle before stage 3.*
-6. **How is opt-in merging kept separate?** A GitHub App asks everyone for the same permissions, so this may need a second app. *Settle before stage 5.*
+1. **Can GitHub reliably list everything a person has ever contributed to**, private work included? *Check before the stage 2 spec is final.*
+2. **Does the scene run well with a few hundred planets** across several systems? Only 50 have been tested. *Check before the stage 2 spec is final.*
+3. **Do ships move smoothly where two blocks of time join?** Made-up data can test this. *Check before any GitHub work in stage 2.*
+4. **What counts as healthy?** *Settle before stage 3.*
+5. **How is opt-in merging kept separate?** A GitHub App asks everyone for the same permissions, so this may need a second app. *Settle before stage 5.*
