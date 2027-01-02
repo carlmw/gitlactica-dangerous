@@ -233,7 +233,7 @@ Everything from stage 1 stays. This is what stage 2 adds.
 | Hosting | Vercel | Gitlactica is already deployed there |
 | Server | A few plain endpoints beside the Vite app, with a small framework such as Hono | The app is nearly all client, so it doesn't need Next.js |
 | Calls to GitHub | Made by our server | Tokens stay out of the page, and public data can be shared between viewers |
-| Shared cache | Upstash Redis, for public data only | It is always fetched by system and block of time, and anything lost can be loaded again. Everything expires, so repos that are deleted or made private don't stay |
+| Shared cache | Upstash Redis, for public data only | It is always fetched by system and block of time, and anything lost can be loaded again. Everything expires, so repos that are deleted or made private don't stay. Eviction is on, so a full cache drops old entries instead of refusing new ones or costing more |
 | Private cache | The viewer's own browser | See [ADR 2](adr/0002-private-data.md) |
 | Sign-in session | An encrypted cookie | It needs no database |
 | Background jobs | None | The browser asks for one system and one block of time at a time. Live updates in stage 4 may change this |
