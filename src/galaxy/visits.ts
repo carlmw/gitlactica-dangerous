@@ -98,9 +98,12 @@ export function planVisits(history: History, { speed, skipsQuiet }: ScheduleSett
   for (const commits of byMoment(history.events)) {
     const { time: date } = commits[0] as CommitEvent;
     const { isQuiet, time: normal } = normalTime(date);
-    const groups = [...new Set(commits.map(({ authorId }) => authorId))].flatMap((id) => {
+    // Nearly every moment has just one commit.
+    const authors = commits.length === 1 ? [(commits[0] as CommitEvent).authorId] : [...new Set(commits.map(({ authorId }) => authorId))];
+    const groups = authors.flatMap((id) => {
       const queue = queues.get(id);
-      return queue ? [{ queue, commits: commits.filter(({ authorId }) => authorId === id) }] : [];
+      if (!queue) return [];
+      return [{ queue, commits: authors.length === 1 ? commits : commits.filter(({ authorId }) => authorId === id) }];
     });
 
     let landsAt = normal;
@@ -140,7 +143,8 @@ export function planVisits(history: History, { speed, skipsQuiet }: ScheduleSett
   if (finish > endTime) stretches.push({ toDate: history.end, seconds: finish - endTime });
 
   const order = new Map(history.events.map(({ id }, index) => [id, index]));
-  const actions: Action[] = [];
+  // Filled out of order, which is slow unless it starts at its full size.
+  const actions = new Array<Action>(history.events.length);
   for (const { visits } of ships) {
     for (const visit of visits) {
       for (const action of visit.actions) actions[order.get(action.commit.id) as number] = action;
@@ -174,7 +178,11 @@ function withLanded(
 ): PendingVisit[] {
   const started = startedBy(visits, landsAt);
   const last = visits[started - 1];
-  const waiting = visits.slice(started).map((visit) => ({ ...visit, actions: [...visit.actions] }));
+  const waiting = visits.slice(started).map((visit) => ({
+    ...visit,
+    // Copies, because their times may be about to change.
+    actions: visit.actions.map(({ commit, landsAt, actsAt, isBomb }) => ({ commit, landsAt, actsAt, isBomb })),
+  }));
 
   for (const commit of commits) {
     const action: Action = { commit, landsAt, actsAt: landsAt, isBomb: isChangeBomb(commit) };
@@ -213,6 +221,7 @@ function withLanded(
   return waiting;
 }
 
+/** Changes a visit, so it has to be a copy. */
 function setTimes(visit: PendingVisit, previous: PendingVisit | undefined) {
   const ready = Math.max(visit.earliest, previous?.to ?? 0);
   const needsTrip = previous?.repoId !== visit.repoId || visit.leftAt !== null;
@@ -222,13 +231,12 @@ function setTimes(visit: PendingVisit, previous: PendingVisit | undefined) {
   visit.burst = { from, to };
   visit.bombs = [];
   visit.to = to;
-  visit.actions = visit.actions.map((action) => {
-    if (!action.isBomb) return { ...action, actsAt: from };
-    const goesOff = visit.to;
+  for (const action of visit.actions) {
+    action.actsAt = action.isBomb ? visit.to : from;
+    if (!action.isBomb) continue;
     visit.to += shipSettings.bombSeconds;
-    visit.bombs.push({ from: goesOff, to: visit.to, commit: action.commit });
-    return { ...action, actsAt: goesOff };
-  });
+    visit.bombs.push({ from: action.actsAt, to: visit.to, commit: action.commit });
+  }
 }
 
 /**

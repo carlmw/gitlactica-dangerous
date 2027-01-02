@@ -2,7 +2,7 @@ import type { Person } from "../history/types";
 import { settings } from "../settings";
 import { flashesToSkip, jumpBetween } from "./flashes";
 import type { Vector } from "./layout";
-import { entering, inOrbit, jumping, leaving, planTrips, type Pose, type Stay, type Trip } from "./paths";
+import { createTripPlan, entering, inOrbit, jumping, leaving, type Pose, type Stay, type Trip } from "./paths";
 import { countWhere } from "./search";
 import { add, scale } from "./vectors";
 import { type ShipPlan, tripSeconds, type Visit } from "./visits";
@@ -43,8 +43,8 @@ export type Ship = {
 export type ShipSchedule = ShipPlan & {
   /** In order. A trip takes the ship from each one to the next. */
   stays: Stay[];
-  /** One fewer than the stays. */
-  trips: Trip[];
+  /** The trip to a stay, by its place in `stays`. The first has none. Until this is called, the stay may have no orbit. */
+  tripTo: (stay: number) => Trip;
   /** See `flashesToSkip`. */
   skippedFlashes: Set<number>;
   /** Everything that jumps have to miss. */
@@ -53,11 +53,11 @@ export type ShipSchedule = ShipPlan & {
 
 export function addStays(plans: ShipPlan[], positions: Map<string, Vector>): ShipSchedule[] {
   const ships = plans.map((plan) => ({ ...plan, stays: staysOf(plan) }));
-  const trips = planTrips(ships, positions);
+  const tripTo = createTripPlan(ships, positions);
   const skipped = flashesToSkip(ships);
   const planets = [...positions.values()];
   return ships.map((ship, index) => ({
-    ...ship, trips: trips[index] ?? [], skippedFlashes: skipped[index] ?? new Set(), planets,
+    ...ship, tripTo: (stay) => tripTo(index, stay), skippedFlashes: skipped[index] ?? new Set(), planets,
   }));
 }
 
@@ -85,13 +85,15 @@ function staysOf({ visits, leavesAt }: ShipPlan) {
  * Where a ship is at a screen time, or null when it is outside the galaxy. This
  * is worked out from the schedule alone, never from an earlier moment.
  */
-export function shipAt({ person, visits, stays, trips, skippedFlashes, planets }: ShipSchedule, time: number): Ship | null {
+export function shipAt({ person, visits, stays, tripTo, skippedFlashes, planets }: ShipSchedule, time: number): Ship | null {
   // The last stay whose trip has started.
   const index = countWhere(stays, ({ from }, i) => (stays[i - 1]?.to ?? from) <= time) - 1;
   const stay = stays[index];
   if (!stay) return null;
+  // This also settles the stay's orbit.
+  const trip = index > 0 ? tripTo(index) : null;
 
-  if (time >= stay.from) {
+  if (time >= stay.from || !trip) {
     // A ship out of sight is there from the moment that it sets off.
     if (!stay.orbit) return null;
     const started = visits[visitsStartedBy(visits, time) - 1];
@@ -106,7 +108,6 @@ export function shipAt({ person, visits, stays, trips, skippedFlashes, planets }
   const previous = stays[index - 1] as Stay;
   const { jumpsAt, entersAt } = jumpBetween(previous, stay);
   const nearestEnd = time < (jumpsAt + entersAt) / 2 ? jumpsAt : entersAt;
-  const trip = trips[index - 1] as Trip;
   const common = { person, visit: null, jump: null, headingFor: stay.repoId, mayFlash: !skippedFlashes.has(nearestEnd) };
   if (time < jumpsAt) {
     const progress = (time - previous.to) / leaveSeconds;
@@ -114,7 +115,9 @@ export function shipAt({ person, visits, stays, trips, skippedFlashes, planets }
   }
   if (time < entersAt) {
     const progress = (time - jumpsAt) / jumpSeconds;
-    return { ...common, ...poseOf(jumping(previous, stay, trip, progress, planets)), phase: "jump", progress, repoId: null, jump: trip };
+    // Not the whole trip, which changes as more of it is worked out.
+    const jump = { start: trip.start, end: trip.end };
+    return { ...common, ...poseOf(jumping(previous, stay, trip, progress, planets)), phase: "jump", progress, repoId: null, jump };
   }
   const progress = (time - entersAt) / enterSeconds;
   return { ...common, ...poseOf(entering(stay, trip, progress)), phase: "enter", progress, repoId: stay.repoId };

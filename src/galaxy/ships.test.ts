@@ -4,6 +4,7 @@ import type { History } from "../history/types";
 import { DAY, HOUR, settings } from "../settings";
 import { layoutPlanets, systemRadius, type Vector } from "./layout";
 import { buildSchedule, galaxyAt, type Schedule, screenTimeAt } from "./schedule";
+import { turnSecondsOf } from "./paths";
 import { type Ship, shipAt } from "./ships";
 import { tripSeconds } from "./visits";
 
@@ -55,7 +56,7 @@ test("ships climb, stop, and turn on the spot before they jump", () => {
       const left = route.stays[i]!;
       if (!stay.repoId || !left.repoId) return;
       const jumpsAt = left.to + leaveSeconds;
-      const stops = jumpsAt - route.trips[i]!.turnSeconds;
+      const stops = jumpsAt - turnSecondsOf(left, route.tripTo(i + 1));
       const stopped = ship(stops, route);
       expect(distance(stopped.position, typical.positions.get(left.repoId)!)).toBeCloseTo(jumpDistance);
       // It never backs round its orbit on the way up.
@@ -85,7 +86,7 @@ test("ships climb without any sudden push, brake or swing of the nose", () => {
     route.stays.slice(1).forEach((stay, i) => {
       const left = route.stays[i]!;
       if (!stay.repoId || !left.repoId) return;
-      const stops = left.to + settings.ships.leaveSeconds - route.trips[i]!.turnSeconds;
+      const stops = left.to + settings.ships.leaveSeconds - turnSecondsOf(left, route.tripTo(i + 1));
       let hardest = 0;
       // From before it leaves its orbit until after it stops.
       for (let time = left.to - 0.05; time < stops + 0.05; time += step) {
