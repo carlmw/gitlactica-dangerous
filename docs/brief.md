@@ -194,6 +194,7 @@ Settled with Carl on 1 January 2027, before writing the spec.
 | What does planet size measure? | **Estimated lines** | Today's size in bytes is turned into lines, then worked backwards through each delivery. It is rough, so it sets how big a planet looks and is never shown as a number. |
 | How far back does the timeline go? | **All history, on one slider** | It opens on the last 90 days, and older work loads in the background or when you go there. Ships are planned in fixed blocks of time, each starting from the few weeks before it, so a date looks the same whatever loaded first. Older planet sizes are estimates until everything since has loaded. The slider needs to zoom, and playback needs a faster speed. |
 | When does a system load? | **When it becomes the viewed system, or just before** | See [Loading](#loading). |
+| Which system do you see first? | **The one where the followed ship makes its first delivery** in the 90 days that open | There is always a viewed system. See [The viewed system](#the-viewed-system). |
 | Are private repos included? | **Yes, for people who can see them on GitHub** | To anyone else they don't exist, with no hint that something is missing. Private data stays out of the shared cache, and access is checked each time it loads. The same address can show two people different scenes. |
 | How do we get access? | **A GitHub App with read-only access** | An org's private repos appear once an admin approves the app, and the app should explain this. The alternatives either need approval too or need a token that can change code. |
 
@@ -206,7 +207,22 @@ Work loads one system and one block of time at a time, in this order:
 3. **Everyone's deliveries in the viewed system**, around the current date.
 4. **Exact languages for direct pushes**, just ahead of the current date.
 
-Other ships are planned separately in each system, so loading one system never moves the ships in another. Only the followed ship has a route across systems. A person active in two systems could therefore have a ship in both at once, so every system except the viewed one shows its planets but no ships. Their past planet sizes are estimates until they load.
+Other ships are planned separately in each system, so loading one system never moves the ships in another. Only the followed ship has a route across systems. A person active in two systems could therefore have a ship in both at once, so every system except the viewed one shows its planets but no ships, apart from the followed ship. Their past planet sizes are estimates until they load.
+
+#### The viewed system
+
+The viewed system is the one that the followed ship is in at the current date. It depends on the date, not on what has loaded, so loading older work never changes it.
+
+| When | The viewed system is |
+|---|---|
+| The ship hasn't made a delivery yet | The system of its next one |
+| The ship has no more deliveries | The system of its most recent one |
+| The ship jumps to another system | The one it jumps to |
+| The viewer stops following | The last one they were in |
+| The viewer clicks a planet | That planet's system |
+| The viewer has never made a delivery | The system for their own GitHub account, even if it is empty |
+
+Opening the overview keeps the followed ship, unlike in stage 1. It shows every ship in the viewed system, and the followed ship as it jumps between systems. Stopping following needs its own control.
 
 **Assumed, and not yet confirmed by Carl:**
 

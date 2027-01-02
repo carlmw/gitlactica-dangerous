@@ -91,8 +91,8 @@ _Avoid_: Your ship, when the followed ship is meant
 The one ship the camera stays with. It is the viewer's ship until they choose another, and there may be none.
 
 **Viewed system**:
-The system the camera is in. Following a ship takes the camera from one to the next.
+The one system whose ships are all shown. It is where the followed ship is, or the last one chosen when no ship is followed.
 _Avoid_: Current system, active system
 
 **Overview**:
-The view of the whole galaxy, with no followed ship and no viewed system.
+The view of the whole galaxy. There is still a viewed system, and there may be a followed ship.
