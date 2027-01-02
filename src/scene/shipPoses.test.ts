@@ -13,7 +13,7 @@ const ship = (position: Vector, direction: Vector = [0, 0, 1], changes: Partial<
   phase: "orbit",
   progress: 0,
   repoId: "api",
-  headingFor: null,
+  headingFor: null, jump: null,
   mayFlash: true,
   visit: null,
   ...changes,

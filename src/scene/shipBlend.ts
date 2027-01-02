@@ -23,10 +23,12 @@ export type Blend = (target: Vector3, share: number) => Vector3;
  * planets. The only trouble is a line that goes right through one of the points,
  * because the ship would whip round the planet. So it bends to miss them, by an
  * amount chosen once, at the start, so that the path can't change its mind.
+ *
+ * `later` is anywhere else that the new place may move to on the way.
  */
-export function createBlend(from: Vector3, to: Vector3, planets: Vector3[]): Blend {
+export function createBlend(from: Vector3, to: Vector3, planets: Vector3[], later: Vector3[] = []): Blend {
   const start = squeeze(from, planets);
-  const bend = chooseBend(start, squeeze(to, planets), planets);
+  const bend = chooseBend(start, squeeze(to, planets), planets, later.map((place) => squeeze(place, planets)));
   return (target, share) => {
     const place = squeeze(target, planets).lerp(start, 1 - share);
     return unsqueeze(place.addScaledVector(bend, bendAt(share)), planets);
@@ -59,9 +61,8 @@ function rescale(point: Vector3, planets: Vector3[], change: (share: number) => 
 }
 
 /** The smallest bend that misses every planet well, or failing that, the one that misses by most. */
-function chooseBend(from: Vector3, to: Vector3, planets: Vector3[]) {
+function chooseBend(from: Vector3, to: Vector3, planets: Vector3[], later: Vector3[]) {
   const line = to.clone().sub(from);
-  const length = line.length();
   const across = new Vector3(0, 1, 0).cross(line);
   if (across.lengthSq() < 1e-6) across.set(1, 0, 0);
   across.normalize();
@@ -69,7 +70,10 @@ function chooseBend(from: Vector3, to: Vector3, planets: Vector3[]) {
   if (over.lengthSq() === 0) over.set(0, 1, 0);
 
   const widest = Math.max(...blendBends);
-  const nearby = planets.filter((planet) => missOf(planet, from, line) < widest + blendMiss);
+  // The new place may be anywhere between these by the time the ship gets there.
+  const lines = [to, ...later.flatMap((end) => [0.25, 0.5, 0.75, 1].map((share) => to.clone().lerp(end, share)))]
+    .map((end) => end.clone().sub(from));
+  const nearby = planets.filter((planet) => lines.some((line) => missOf(planet, from, line) < widest + blendMiss));
   let best = new Vector3();
   let furthest = missedBy(best);
   for (const size of blendBends) {
@@ -83,8 +87,12 @@ function chooseBend(from: Vector3, to: Vector3, planets: Vector3[]) {
   return best;
 
   function missedBy(bend: Vector3) {
+    return Math.min(...lines.map((line) => missedOn(line, bend)));
+  }
+
+  function missedOn(line: Vector3, bend: Vector3) {
     let least = Infinity;
-    const steps = Math.ceil(length + 2 * bend.length()) + 4;
+    const steps = Math.ceil(line.length() + 2 * bend.length()) + 4;
     const place = new Vector3();
     for (let i = 0; i <= steps; i++) {
       const share = i / steps;

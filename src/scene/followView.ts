@@ -4,7 +4,7 @@ import type { Ship } from "../galaxy/ships";
 import { settings } from "../settings";
 import { distanceToFit, type View } from "./views";
 
-const { planetShare, radius, angle } = settings.camera.follow;
+const { planetShare, radius, angle, ahead } = settings.camera.follow;
 
 /**
  * The view that follows a ship. It depends only on where the ship is, never on an
@@ -53,9 +53,14 @@ function viewFromAbove(target: Vector, turn: number, aspect: number): View {
 
 /**
  * In orbit this is between the ship and its planet, which keeps the camera
- * steadier. During a trip it moves to the ship, and then back.
+ * steadier. During a trip it moves to the ship, and then back. In a jump it looks a
+ * little ahead, to show where the ship is going.
  */
-function targetOf({ position, phase, progress, repoId }: Ship, positions: Map<string, Vector>): Vector {
+function targetOf({ position, direction, phase, progress, repoId }: Ship, positions: Map<string, Vector>): Vector {
+  if (phase === "jump") {
+    const reach = ahead * 16 * (progress * (1 - progress)) ** 2;
+    return [position[0] + direction[0] * reach, position[1] + direction[1] * reach, position[2] + direction[2] * reach];
+  }
   const planet = repoId === null ? undefined : positions.get(repoId);
   if (!planet) return position;
   const away = phase === "leave" ? progress : phase === "enter" ? 1 - progress : 0;
