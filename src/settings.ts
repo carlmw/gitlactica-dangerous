@@ -92,9 +92,9 @@ export const settings = {
   },
   ships: {
     /** The three parts of a trip. */
-    leaveSeconds: 1.4,
+    leaveSeconds: 1.6,
     jumpSeconds: 0.8,
-    enterSeconds: 0.8,
+    enterSeconds: 0.6,
     /** A visit is one burst, then a change bomb for each very large commit. */
     burstSeconds: 2,
     bombSeconds: 3,
@@ -215,10 +215,11 @@ export const settings = {
     period: 11,
     /** The height of the orbit that ships climb to before a jump, from the planet's centre. */
     jumpDistance: 6.8,
-    /** The share of that climb in which they turn to face the way ahead. */
-    turnShare: 0.9,
+    /** The shares of the time spent leaving that they climb for, and then turn on the spot for. */
+    climbShare: 0.375,
+    turnShare: 0.61,
     /** How far ships travel in a straight line between a jump and joining an orbit. */
-    approach: 5,
+    approach: 3.8,
     /** Ships leave enough room beside the planet they're leaving for a line this far from its centre. */
     clearRun: 4.4,
     /** The closest that ships which share a height may come, if there's any choice. */

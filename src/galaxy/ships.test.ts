@@ -36,13 +36,45 @@ test("a trip leaves one planet, jumps, and enters orbit at the next", () => {
   const index = ada.visits.findIndex(({ departs }, i) => i > 0 && departs !== null);
   const visit = ada.visits[index]!;
   const from = ada.visits[index - 1]!.repoId;
-  const at = [-0.01, 0.1, 1.48, 2, 2.3, 2.9, 3].map((seconds) => ship(visit.departs! + seconds));
+  const at = [-0.01, 0.1, 1.68, 2, 2.45, 2.9, 3].map((seconds) => ship(visit.departs! + seconds));
   expect(at.map(({ phase, repoId }) => [phase, repoId])).toEqual([
     ["orbit", from], ["leave", from], ["jump", null], ["jump", null],
     ["enter", visit.repoId], ["enter", visit.repoId], ["orbit", visit.repoId],
   ]);
   expect(at[2]!.progress).toBeCloseTo(0.1);
   expect(visit.burst.from).toBeCloseTo(visit.departs! + tripSeconds);
+});
+
+test("ships climb, stop, and turn on the spot before they jump", () => {
+  const { leaveSeconds } = settings.ships;
+  const { climbShare, jumpDistance } = settings.orbits;
+  const typical = buildSchedule(datasets.typical.create(), { speed: 6 * HOUR, skipsQuiet: true });
+  let turned = 0;
+  for (const route of typical.ships) {
+    route.stays.slice(1).forEach((stay, i) => {
+      const left = route.stays[i]!;
+      if (!stay.repoId || !left.repoId) return;
+      const stops = left.to + leaveSeconds * climbShare;
+      const jumpsAt = left.to + leaveSeconds;
+      const stopped = ship(stops, route);
+      expect(distance(stopped.position, typical.positions.get(left.repoId)!)).toBeCloseTo(jumpDistance);
+      // It never backs round its orbit on the way up.
+      for (const share of [0.1, 0.3, 0.5, 0.7, 0.9]) {
+        const time = left.to + (stops - left.to) * share;
+        const [before, after] = [ship(time - 0.005, route), ship(time + 0.005, route)];
+        expect(dot(after.direction, minus(after.position, before.position))).toBeGreaterThan(0);
+      }
+      for (const share of [0.25, 0.5, 0.75, 1]) {
+        const { position } = ship(stops + (jumpsAt - stops) * share, route);
+        expect(distance(position, stopped.position)).toBeLessThan(1e-9);
+      }
+      // It comes to rest and sets off again gently, rather than all at once.
+      expect(distance(ship(stops - 0.01, route).position, stopped.position)).toBeLessThan(0.02);
+      expect(distance(ship(jumpsAt + 0.001, route).position, stopped.position)).toBeLessThan(0.01);
+      if (distance(ship(jumpsAt, route).direction, stopped.direction) > 0.1) turned++;
+    });
+  }
+  expect(turned).toBeGreaterThan(200);
 });
 
 test("ships climb, face where they are going, and arrive lined up with their new orbit", () => {
@@ -158,7 +190,7 @@ describe("ships that share a planet", () => {
 
 /**
  * The most that may change outside a jump, per second: units for position, and
- * radians for direction and up. Real ships reach about 13, 4.6 and 5.
+ * radians for direction and up. Real ships reach about 15, 4.8 and 5.
  */
 const FASTEST = 16;
 const SHARPEST_TURN = 5;

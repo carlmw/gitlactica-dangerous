@@ -5,6 +5,7 @@ import { add, cross, dot, lengthOf, scale, unit } from "./vectors";
 
 const { orbits: orbitSettings, ships: shipSettings } = settings;
 const { leaveSeconds, jumpSeconds, enterSeconds } = shipSettings;
+const climbSeconds = leaveSeconds * orbitSettings.climbShare;
 
 const TURN_RATE = (2 * Math.PI) / orbitSettings.period;
 const UP: Vector = [0, 1, 0];
@@ -209,13 +210,16 @@ function closest(a: Orbit, b: Orbit) {
 
 /** How far a ship would have to turn to face `onwards`, if it left this orbit at `time`. */
 function turnBefore({ along, across, angle }: Orbit, time: number, onwards: Vector) {
-  const turned = angle + TURN_RATE * (time + leaveSeconds / 2);
+  const turned = angle + stopsAfter(time);
   const facing = Math.cos(turned) * dot(across, onwards) - Math.sin(turned) * dot(along, onwards);
   return Math.acos(Math.min(Math.max(facing, -1), 1));
 }
 
-/** In radians, in the order to try them. */
-const SHIFTS = [0, 0.15, -0.15, 0.3, -0.3, 0.45, -0.45, 0.6, -0.6, 0.75, 0.9];
+/**
+ * In radians, in the order to try them. They are all onwards, because a ship that
+ * backs away looks wrong. Bending the jump is better.
+ */
+const SHIFTS = [0, 0.15, 0.3, 0.45, 0.6, 0.75, 0.85];
 
 /** The smallest change that gives a ship a run at `target` without a planet in the way, or the best there is. */
 function shiftFor(from: Stay, target: Vector, neighbours: Vector[]) {
@@ -243,12 +247,17 @@ function shiftFor(from: Stay, target: Vector, neighbours: Vector[]) {
 
 /** Where a ship is when it jumps. */
 function startOf(from: Stay, shift: number, outside: Vector) {
-  return from.orbit ? add(from.orbit.centre, outwardsAt(from.orbit, from.to + leaveSeconds, shift), orbitSettings.jumpDistance) : outside;
+  return from.orbit ? add(from.orbit.centre, outwardsAt(from.orbit, stopsAfter(from.to) + shift), orbitSettings.jumpDistance) : outside;
 }
 
-/** The direction of a ship from its planet. */
-function outwardsAt({ along, across, angle }: Orbit, time: number, shift: number) {
-  const turned = angle + TURN_RATE * time + shift;
+/** How far round a ship has gone when it stops, if it leaves its orbit at `departs`. It slows steadily. */
+function stopsAfter(departs: number) {
+  return TURN_RATE * (departs + climbSeconds / 2);
+}
+
+/** The direction of a ship from its planet, when it has gone `round` its orbit. */
+function outwardsAt({ along, across, angle }: Orbit, round: number) {
+  const turned = angle + round;
   return add(scale(along, Math.cos(turned)), across, Math.sin(turned));
 }
 
@@ -262,48 +271,36 @@ export function inOrbit({ centre, radius, along, across, angle }: Orbit, time: n
   };
 }
 
-/** Climbs to a higher orbit in the same plane, from `departs`. `progress` goes from 0 to 1. */
-function climb(orbit: Orbit, departs: number, progress: number, shift: number) {
+/** Climbs to a higher orbit in the same plane, and stops there. `progress` goes from 0 to 1. */
+function climb(orbit: Orbit, departs: number, progress: number, shift: number): Pose {
   const { centre, radius, along, across } = orbit;
-  const rise = orbitSettings.jumpDistance - radius;
-  const angle = orbit.angle + TURN_RATE * (departs + progress * leaveSeconds) + shift * ease(progress);
+  const share = ease(progress);
+  // It starts at the speed of its orbit, and loses it as gently at both ends.
+  const coasted = progress - progress ** 3 + progress ** 4 / 2;
+  const angle = orbit.angle + TURN_RATE * (departs + coasted * climbSeconds) + shift * share;
   const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
-  const outwards = add(scale(along, cos), across, sin);
-  const onwards = add(scale(along, -sin), across, cos);
-  const height = radius + rise * ease(progress);
-  const quickening = (6 * progress * (1 - progress)) / leaveSeconds;
   return {
-    position: add(centre, outwards, height),
-    onwards,
-    velocity: add(scale(outwards, rise * quickening), onwards, height * (TURN_RATE + shift * quickening)),
+    position: add(centre, add(scale(along, cos), across, sin), radius + (orbitSettings.jumpDistance - radius) * share),
+    direction: add(scale(along, -sin), across, cos),
   };
 }
 
-/** How much further a ship will turn to keep turning the same way, in radians. */
-const WITH_ORBIT = 0.5;
-
-/** Goes up to a higher orbit while turning to face the way it will jump. */
+/** Climbs to a higher orbit, stops dead, then turns on the spot to face the way it will jump. */
 export function leaving({ orbit, to }: Stay, { start, heading, shift }: Trip, progress: number): Pose {
   if (!orbit) {
     // It drifts in, already facing the right way.
     const left = (1 - progress) * leaveSeconds * orbitSettings.outsideSpeed;
     return { position: add(start, heading, -left), direction: heading };
   }
-  const { position, onwards } = climb(orbit, to, progress, shift);
-  // The way round is settled as it sets off, so that it can't change partway. It
-  // leans towards the way that the orbit is turning already.
-  const way = Math.sign(cross(orbit.along, orbit.across)[1]) || 1;
-  const turned = way * (progress * leaveSeconds * TURN_RATE + shift * ease(progress));
-  const bias = way * WITH_ORBIT;
-  const atFirst = wrap(yawOf(heading) - yawOf(climb(orbit, to, 0, shift).onwards) - bias) + bias;
-  const expected = atFirst - turned;
-  const turn = expected + wrap(yawOf(heading) - yawOf(onwards) - expected);
-  // It finishes turning a little before it jumps.
-  const share = ease(Math.min(progress / orbitSettings.turnShare, 1));
-  const yaw = yawOf(onwards) + turn * share;
-  const pitch = pitchOf(onwards) + (pitchOf(heading) - pitchOf(onwards)) * share;
+  const { climbShare, turnShare } = orbitSettings;
+  const climbed = climb(orbit, to, Math.min(progress / climbShare, 1), shift);
+  if (progress <= climbShare) return climbed;
+  const { direction } = climbed;
+  const share = ease(Math.min((progress - climbShare) / turnShare, 1));
+  const yaw = yawOf(direction) + wrap(yawOf(heading) - yawOf(direction)) * share;
+  const pitch = pitchOf(direction) + (pitchOf(heading) - pitchOf(direction)) * share;
   return {
-    position,
+    position: climbed.position,
     direction: [Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)],
   };
 }
@@ -326,7 +323,7 @@ export function entering({ orbit }: Stay, { end, heading }: Trip, progress: numb
   };
 }
 
-/** Nearly a straight line, which starts and ends at the speed of the parts beside it. */
+/** Nearly a straight line, which starts from rest and ends at the speed of the part after it. */
 export function jumping(from: Stay, to: Stay, trip: Trip, progress: number, obstacles: Iterable<Vector>): Pose {
   const { heading } = trip;
   const straight = straightJump(from, to, trip);
@@ -334,15 +331,14 @@ export function jumping(from: Stay, to: Stay, trip: Trip, progress: number, obst
   const pace = straight.paceAt(progress);
   return {
     position: add(straight.positionAt(progress), trip.bend, bulge(progress)),
-    // The drift left over from its orbit doesn't turn it: only the bend does.
     direction: pace > 1e-6 ? unit(add(scale(heading, pace), trip.bend, bulging(progress))) : heading,
   };
 }
 
 /** A jump without its bend. Both functions take its progress, from 0 to 1. */
-function straightJump(from: Stay, to: Stay, { start, end, heading, shift }: Trip) {
+function straightJump(from: Stay, to: Stay, { start, end, heading }: Trip) {
   const { outsideSpeed, approach } = orbitSettings;
-  const before = from.orbit ? climb(from.orbit, from.to, 1, shift).velocity : scale(heading, outsideSpeed);
+  const before = from.orbit ? 0 : outsideSpeed;
   const after = to.orbit ? (2 * approach) / enterSeconds - to.orbit.radius * TURN_RATE : outsideSpeed;
   const line = add(end, start, -1);
   const length = lengthOf(line);
@@ -350,9 +346,10 @@ function straightJump(from: Stay, to: Stay, { start, end, heading, shift }: Trip
     positionAt(t: number) {
       const first = t * (1 - t) * (1 - t) * jumpSeconds;
       const last = t * t * (1 - t) * jumpSeconds * after;
-      return add(add(add(start, line, ease(t)), before, first), heading, -last);
+      return add(add(start, line, ease(t)), heading, first * before - last);
     },
-    paceAt: (t: number) => 6 * t * (1 - t) * length - after * jumpSeconds * t * (2 - 3 * t),
+    paceAt: (t: number) => 6 * t * (1 - t) * length
+      + before * jumpSeconds * (1 - t) * (1 - 3 * t) - after * jumpSeconds * t * (2 - 3 * t),
   };
 }
 
@@ -380,14 +377,12 @@ function bendFor(
   const { bends, missPlanet, missStar, wideBerth, easyBend } = orbitSettings;
   const line = add(end, start, -1);
   const most = Math.max(...bends);
-  /** More than the drift from its orbit ever moves it. */
-  const drift = 1;
   // Only what is near enough to the straight line to matter for any bend.
   const inWay = [...obstacles]
     .map((centre) => ({ centre, miss: missPlanet, berth: ends.includes(centre) ? missPlanet : wideBerth }))
     .concat({ centre: STAR, miss: missStar, berth: missStar })
     .filter(({ centre, berth }) => distanceToLine(centre, start, line) < berth + most);
-  const isStraight = inWay.every(({ centre, berth }) => distanceToLine(centre, start, line) > berth + drift);
+  const isStraight = inWay.every(({ centre, berth }) => distanceToLine(centre, start, line) > berth);
   if (isStraight) return [0, 0, 0];
   const points = Array.from({ length: 30 }, (_, i) => ({ place: positionAt((i + 1) / 30), share: bulge((i + 1) / 30) }));
   /** The least room to spare, beyond how far it must stay and how far it should. Stops early if `isWorse`. */
