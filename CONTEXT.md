@@ -14,12 +14,15 @@ _Avoid_: Universe
 The planets that belong to one user or org, around a star of their own.
 _Avoid_: Solar system, cluster
 
+**Linked systems**:
+Two systems where the same person has made deliveries.
+
 **Planet**:
 A repo.
 _Avoid_: World
 
 **Ship**:
-A person or bot that makes deliveries. Each has exactly one.
+A person or bot that makes deliveries. Each has exactly one, however many systems it visits.
 _Avoid_: Committer (git uses that for whoever applied a commit, who may not be its author)
 
 **Satellite**:
@@ -35,19 +38,26 @@ The effect for a single delivery that changes a huge number of lines. Several sm
 ### Activity
 
 **Delivery**:
-A piece of work that reaches a repo's main branch: a merged pull request, or a commit pushed straight to it. It belongs to its author.
-_Avoid_: Contribution, change
+A piece of work that reaches a repo's main branch: a merged pull request, or a direct push. It belongs to its author, who for a pull request is the person who opened it.
+_Avoid_: Contribution (GitHub counts issues and reviews as those too), change
+
+**Direct push**:
+A commit that reached the main branch without a pull request.
 
 **Visit**:
 A ship's stay at a planet to act out one or more deliveries.
 _Avoid_: Session
 
 **Trip**:
-A ship's move from one planet to another, always made by hyperspace jump.
+A ship's move from one planet to another, in the same system or a different one. Always made by hyperspace jump.
 _Avoid_: Journey, course
 
+**Route**:
+All of a ship's visits and trips, in order, across every system.
+_Avoid_: Itinerary, path (the line a ship flies along in one trip)
+
 **True size**:
-How big a repo is at a given moment, following the date.
+How many lines of code a repo has at a given moment, following the date. For real repos it is an estimate.
 
 **Drawn size**:
 How big a planet looks, which catches up with its true size when a ship's beam plays.
@@ -67,8 +77,22 @@ The visits a ship has waiting. Ships work through them at a relaxed pace, so the
 **Quiet period**:
 A stretch of history with no deliveries.
 
+### Watching
+
+**Viewer**:
+The person using Gitlactica.
+_Avoid_: User (GitHub uses that for any account)
+
+**Viewer's ship**:
+The ship for the viewer's own GitHub account. It is the same one whichever ship is followed.
+_Avoid_: Your ship, when the followed ship is meant
+
 **Followed ship**:
-The one ship the camera stays with. By default, the viewer's own.
+The one ship the camera stays with. It is the viewer's ship until they choose another, and there may be none.
+
+**Viewed system**:
+The system the camera is in. Following a ship takes the camera from one to the next.
+_Avoid_: Current system, active system
 
 **Overview**:
-Watching with no followed ship.
+The view of the whole galaxy, with no followed ship and no viewed system.

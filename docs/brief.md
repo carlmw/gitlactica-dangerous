@@ -160,7 +160,7 @@ Fixtures┘
 Each stage should be worth using by itself.
 
 1. **Moving galaxy, fake data.** A few planets, ships and beams driven by a fixture, with play, pause, rewind and speed. This tests the principle, the renderer and the movement that caused trouble before.
-2. **Real history.** Sign in and move through all your history, with a system for each user or org you contributed to. See [Stage 2](#stage-2).
+2. **Real history.** Sign in and move through all your history, with a system for each user or org you have made deliveries to. See [Stage 2](#stage-2).
 3. **Pull requests and health.** Satellites and planet condition.
 4. **Live.** Webhooks feed the same event list.
 5. **Merge.** Act on a satellite, with a clear confirmation step.
@@ -193,7 +193,7 @@ Settled with Carl on 1 January 2027, before writing the spec.
 | Which repos appear? | **All of them, in a system for each user or org** | There is nothing to pick. Stage 1's layout puts every planet around one star, so it has to change. |
 | What does planet size measure? | **Estimated lines** | Today's size in bytes is turned into lines, then worked backwards through each delivery. It is rough, so it sets how big a planet looks and is never shown as a number. |
 | How far back does the timeline go? | **All history, on one slider** | It opens on the last 90 days, and older work loads in the background or when you go there. Ships are planned in fixed blocks of time, each starting from the few weeks before it, so a date looks the same whatever loaded first. Older planet sizes are estimates until everything since has loaded. The slider needs to zoom, and playback needs a faster speed. |
-| When does a system load? | **When you're viewing it, or about to** | See [Loading](#loading). |
+| When does a system load? | **When it becomes the viewed system, or just before** | See [Loading](#loading). |
 | Are private repos included? | **Yes, for people who can see them on GitHub** | To anyone else they don't exist, with no hint that something is missing. Private data stays out of the shared cache, and access is checked each time it loads. The same address can show two people different scenes. |
 | How do we get access? | **A GitHub App with read-only access** | An org's private repos appear once an admin approves the app, and the app should explain this. The alternatives either need approval too or need a token that can change code. |
 
@@ -203,23 +203,23 @@ Work loads one system and one block of time at a time, in this order:
 
 1. **The map:** every system's repos, with their current size, main language and creation date. This is enough to draw all the planets.
 2. **The followed ship's deliveries**, in every system. Its whole route is then known, so the next system can load before the ship gets there.
-3. **Everyone's deliveries in the system being viewed**, around the current date.
+3. **Everyone's deliveries in the viewed system**, around the current date.
 4. **Exact languages for direct pushes**, just ahead of the current date.
 
-Other ships are planned separately in each system, so loading one system never moves the ships in another. Only the followed ship has a route across systems. A person active in two systems could therefore have a ship in both at once, so systems in the distance show their planets but no ships. Their past planet sizes are estimates until they load.
+Other ships are planned separately in each system, so loading one system never moves the ships in another. Only the followed ship has a route across systems. A person active in two systems could therefore have a ship in both at once, so every system except the viewed one shows its planets but no ships. Their past planet sizes are estimates until they load.
 
 **Assumed, and not yet confirmed by Carl:**
 
 - Anyone signed in can view a galaxy of someone's public repos. Signing in means that each person uses their own GitHub allowance.
-- Stage 2 covers every system that you have ever contributed to. Loading more by following other people's ships comes later.
+- Stage 2 covers every system where the viewer has ever made a delivery. Loading more by following other people's ships comes later.
 
-**The long-term goal** is a system for every user and org, with ships jumping between them to reveal the wider galaxy. Two systems are linked when someone has contributed to both.
+**The long-term goal** is a system for every user and org, with ships jumping between them to reveal the wider galaxy. Two systems are linked when the same person has made deliveries in both.
 
 ## Open questions
 
 None of these block stage 1.
 
-1. **Can GitHub reliably list everything a person has ever contributed to**, private work included? *Check before the stage 2 spec is final.*
+1. **Can GitHub reliably list every repo where a person has made deliveries**, private work included? *Check before the stage 2 spec is final.*
 2. **Does the scene run well with a few hundred planets** across several systems? Only 50 have been tested. *Check before the stage 2 spec is final.*
 3. **Do ships move smoothly where two blocks of time join?** Made-up data can test this. *Check before any GitHub work in stage 2.*
 4. **What counts as healthy?** *Settle before stage 3.*
