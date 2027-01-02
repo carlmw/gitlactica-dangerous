@@ -195,7 +195,7 @@ Settled with Carl on 1 January 2027, before writing the spec.
 | How far back does the timeline go? | **All history, on one slider** | It opens on the last 90 days, and older work loads in the background or when you go there. Ships are planned in fixed blocks of time, each starting from the few weeks before it, so a date looks the same whatever loaded first. Older planet sizes are estimates until everything since has loaded. The slider needs to zoom, and playback needs a faster speed. |
 | When does a system load? | **When it becomes the viewed system, or just before** | See [Loading](#loading). |
 | Which system do you see first? | **The one where the followed ship makes its first delivery** in the 90 days that open | There is always a viewed system. See [The viewed system](#the-viewed-system). |
-| Are private repos included? | **Yes, for people who can see them on GitHub** | To anyone else they don't exist, with no hint that something is missing. Private data stays out of the shared cache, and access is checked each time it loads. The same address can show two people different scenes. |
+| Are private repos included? | **Yes, for people who can see them on GitHub** | To anyone else they don't exist, with no hint that something is missing. Private data is [never stored on our server](adr/0002-private-data.md), and access is checked each time it loads. The same address can show two people different scenes. |
 | How do we get access? | **A GitHub App with read-only access** | An org's private repos appear once an admin approves the app, and the app should explain this. The alternatives either need approval too or need a token that can change code. |
 
 #### Loading
@@ -223,6 +223,25 @@ The viewed system is the one that the followed ship is in at the current date. I
 | The viewer has never made a delivery | The system for their own GitHub account, even if it is empty |
 
 Opening the overview keeps the followed ship, unlike in stage 1. It shows every ship in the viewed system, and the followed ship as it jumps between systems. Stopping following needs its own control.
+
+#### Technology for stage 2
+
+Everything from stage 1 stays. This is what stage 2 adds.
+
+| Area | Decision | Why |
+|---|---|---|
+| Hosting | Vercel | Gitlactica is already deployed there |
+| Server | A few plain endpoints beside the Vite app, with a small framework such as Hono | The app is nearly all client, so it doesn't need Next.js |
+| Calls to GitHub | Made by our server | Tokens stay out of the page, and public data can be shared between viewers |
+| Shared cache | Upstash Redis, for public data only | It is always fetched by system and block of time, and anything lost can be loaded again. Everything expires, so repos that are deleted or made private don't stay |
+| Private cache | The viewer's own browser | See [ADR 2](adr/0002-private-data.md) |
+| Sign-in session | An encrypted cookie | It needs no database |
+| Background jobs | None | The browser asks for one system and one block of time at a time. Live updates in stage 4 may change this |
+| Planning ships | A web worker | The picture stays smooth while systems load |
+
+There is no Postgres for now. It would be worth adding for questions across the whole galaxy, such as which systems are linked, or for data that can't be loaded again from GitHub.
+
+On 2 January 2027, Upstash's free plan allowed [250 MB of data and 500,000 commands a month](https://upstash.com/docs/redis/overall/billing), with at most 10 MB in a request. This is from a search summary, so check it before relying on it.
 
 **Assumed, and not yet confirmed by Carl:**
 
