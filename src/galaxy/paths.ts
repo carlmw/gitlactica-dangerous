@@ -5,7 +5,6 @@ import { add, cross, dot, lengthOf, scale, unit } from "./vectors";
 
 const { orbits: orbitSettings, ships: shipSettings } = settings;
 const { leaveSeconds, jumpSeconds, enterSeconds } = shipSettings;
-const climbSeconds = leaveSeconds * orbitSettings.climbShare;
 
 const TURN_RATE = (2 * Math.PI) / orbitSettings.period;
 const UP: Vector = [0, 1, 0];
@@ -40,8 +39,10 @@ export type Trip = {
   end: Vector;
   /** The way the ship faces at both ends of the jump. */
   heading: Vector;
-  /** How much further round its orbit the ship goes while leaving, to get a clear run. */
-  shift: number;
+  /** How far round its planet the ship goes as it climbs, in radians. */
+  sweep: number;
+  /** How long it then spends turning on the spot. Small turns leave longer for the climb. */
+  turnSeconds: number;
   /** How far the jump bends to miss things. Worked out when it is first needed. */
   bend: Vector | null;
 };
@@ -107,9 +108,10 @@ function outsideFor(ship: number, reach: number): Vector {
 
 /** A trip out of the galaxy. */
 function leaveFor(end: Vector, from: Stay, leftBehind: Vector[]): Trip {
-  const shift = shiftFor(from, end, leftBehind);
-  const start = startOf(from, shift, end);
-  return { start, end, heading: unit(add(end, start, -1)), shift, bend: null };
+  const sweep = sweepFor(from, end, leftBehind);
+  const start = startOf(from, sweep, end);
+  const heading = unit(add(end, start, -1));
+  return { start, end, heading, sweep, turnSeconds: turnSecondsFor(from, sweep, heading), bend: null };
 }
 
 /** Chooses an orbit for a stay, and the trip that leads straight into it. */
@@ -135,8 +137,8 @@ function arriveAt(
   sharing.push(stay);
   const others = sharing.slice(0, -1);
 
-  const shift = shiftFor(from, centre, leftBehind);
-  const start = startOf(from, shift, outside);
+  const sweep = sweepFor(from, centre, leftBehind);
+  const start = startOf(from, sweep, outside);
   const lean = (((0.4 + (0.6 * (ring + 1)) / count) * tilt * Math.PI) / 180) * ((rank + ring) % 2 ? 1 : -1);
   const leans = others.length > 0 ? CROWDED_LEANS : [lean, -lean];
   const choices: Choice[] = [];
@@ -161,7 +163,8 @@ function arriveAt(
   const { orbit, heading } = choices.find(isClear) ?? (choices[0] as Choice);
   stay.orbit = orbit;
   const joins = add(centre, orbit.along, radius);
-  return { start, end: add(joins, heading, -approach), heading, shift, bend: null };
+  const turnSeconds = turnSecondsFor(from, sweep, heading);
+  return { start, end: add(joins, heading, -approach), heading, sweep, turnSeconds, bend: null };
 }
 
 type Choice = { orbit: Orbit; heading: Vector; score: number };
@@ -210,25 +213,27 @@ function closest(a: Orbit, b: Orbit) {
 
 /** How far a ship would have to turn to face `onwards`, if it left this orbit at `time`. */
 function turnBefore({ along, across, angle }: Orbit, time: number, onwards: Vector) {
-  const turned = angle + stopsAfter(time);
+  const turned = angle + TURN_RATE * time + SWEEPS[0];
   const facing = Math.cos(turned) * dot(across, onwards) - Math.sin(turned) * dot(along, onwards);
   return Math.acos(Math.min(Math.max(facing, -1), 1));
 }
 
 /**
- * In radians, in the order to try them. They are all onwards, because a ship that
- * backs away looks wrong. Bending the jump is better.
+ * How far round ships may go as they climb, in radians, in the order to try them.
+ * All are far enough for a smooth climb.
  */
-const SHIFTS = [0, 0.15, 0.3, 0.45, 0.6, 0.75, 0.85];
+const SWEEPS = [0.5, 0.6, 0.4, 0.7, 0.3, 0.8, 0.9, 1, 1.1, 1.2] as const;
 
-/** The smallest change that gives a ship a run at `target` without a planet in the way, or the best there is. */
-function shiftFor(from: Stay, target: Vector, neighbours: Vector[]) {
+/** The first sweep that gives a ship a run at `target` without a planet in the way, or the best there is. */
+function sweepFor(from: Stay, target: Vector, neighbours: Vector[]) {
   const { orbit } = from;
   if (!orbit) return 0;
-  let best = { shift: 0, clearance: -Infinity };
-  for (const shift of SHIFTS) {
-    const start = startOf(from, shift, target);
+  let best = { sweep: 0, clearance: -Infinity };
+  for (const sweep of SWEEPS) {
+    const start = startOf(from, sweep, target);
     const line = unit(add(target, start, -1));
+    // After a long turn there isn't time to go far round without rushing.
+    if (sweep > orbitSettings.sharpestSweep * (leaveSeconds - turnSecondsFor(from, sweep, line))) continue;
     const inwards = add(orbit.centre, start, -1);
     const along = dot(inwards, line);
     const runOut = scale(line, RUN_IN);
@@ -239,26 +244,32 @@ function shiftFor(from: Stay, target: Vector, neighbours: Vector[]) {
     const beside = along <= 0 ? Infinity : lengthOf(add(inwards, line, -along));
     const clearance = isBlocked ? Math.min(beside, orbitSettings.clearRun) - 1 : beside;
     // The line may end up to one side of `target`, in an orbit around it.
-    if (clearance > orbitSettings.clearRun) return shift;
-    if (clearance > best.clearance) best = { shift, clearance };
+    if (clearance > orbitSettings.clearRun) return sweep;
+    if (clearance > best.clearance) best = { sweep, clearance };
   }
-  return best.shift;
+  return best.sweep;
 }
 
 /** Where a ship is when it jumps. */
-function startOf(from: Stay, shift: number, outside: Vector) {
-  return from.orbit ? add(from.orbit.centre, outwardsAt(from.orbit, stopsAfter(from.to) + shift), orbitSettings.jumpDistance) : outside;
+function startOf({ orbit, to }: Stay, sweep: number, outside: Vector) {
+  return orbit ? add(orbit.centre, turnedBy(orbit, TURN_RATE * to + sweep).outwards, orbitSettings.jumpDistance) : outside;
 }
 
-/** How far round a ship has gone when it stops, if it leaves its orbit at `departs`. It slows steadily. */
-function stopsAfter(departs: number) {
-  return TURN_RATE * (departs + climbSeconds / 2);
+/** How long a ship needs to turn from the end of its climb to the way it will jump. */
+function turnSecondsFor({ orbit, to }: Stay, sweep: number, heading: Vector) {
+  if (!orbit) return 0;
+  const { onwards } = turnedBy(orbit, TURN_RATE * to + sweep);
+  const turn = Math.hypot(wrap(yawOf(heading) - yawOf(onwards)), pitchOf(heading) - pitchOf(onwards));
+  return Math.max((1.5 * turn) / orbitSettings.sharpestTurn, orbitSettings.leastTurnSeconds);
 }
 
-/** The direction of a ship from its planet, when it has gone `round` its orbit. */
-function outwardsAt({ along, across, angle }: Orbit, round: number) {
-  const turned = angle + round;
-  return add(scale(along, Math.cos(turned)), across, Math.sin(turned));
+/** The directions away from the planet and along the orbit, when a ship has gone `round` it. */
+function turnedBy({ along, across, angle }: Orbit, round: number) {
+  const [cos, sin] = [Math.cos(angle + round), Math.sin(angle + round)];
+  return {
+    outwards: add(scale(along, cos), across, sin),
+    onwards: add(scale(along, -sin), across, cos),
+  };
 }
 
 /** A ship in orbit. */
@@ -271,32 +282,43 @@ export function inOrbit({ centre, radius, along, across, angle }: Orbit, time: n
   };
 }
 
-/** Climbs to a higher orbit in the same plane, and stops there. `progress` goes from 0 to 1. */
-function climb(orbit: Orbit, departs: number, progress: number, shift: number): Pose {
-  const { centre, radius, along, across } = orbit;
-  const share = ease(progress);
-  // It starts at the speed of its orbit, and loses it as gently at both ends.
-  const coasted = progress - progress ** 3 + progress ** 4 / 2;
-  const angle = orbit.angle + TURN_RATE * (departs + coasted * climbSeconds) + shift * share;
-  const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+/**
+ * Spirals up to a higher orbit in the same plane, nose first, and levels out as it
+ * stops there. `progress` goes from 0 to 1, and takes `seconds`.
+ */
+function climb(orbit: Orbit, departs: number, progress: number, seconds: number, sweep: number): Pose {
+  const rise = orbitSettings.jumpDistance - orbit.radius;
+  const left = 1 - progress;
+  const share = progress ** 3 * (10 - 15 * progress + 6 * progress * progress);
+  const quickening = 30 * (progress * left) ** 2;
+  // It sets off at the speed of its orbit. Neither end has any sudden push or brake.
+  const coasting = TURN_RATE * seconds;
+  const round = sweep * share + coasting * progress * left ** 3 * (1 + 3 * progress);
+  const roundRate = sweep * quickening + coasting * left * left * (1 - 3 * progress) * (1 + 5 * progress);
+  const height = orbit.radius + rise * share;
+  const { outwards, onwards } = turnedBy(orbit, TURN_RATE * departs + round);
+  // A quick climb leans less, because its nose would have to go up and down too fast.
+  const most = Math.min(seconds / orbitSettings.fullLeanSeconds, 1) * (1 - ease(progress));
+  const lean = progress < 1 ? Math.atan2(rise * quickening, height * roundRate) * most : 0;
   return {
-    position: add(centre, add(scale(along, cos), across, sin), radius + (orbitSettings.jumpDistance - radius) * share),
-    direction: add(scale(along, -sin), across, cos),
+    position: add(orbit.centre, outwards, height),
+    direction: add(scale(onwards, Math.cos(lean)), outwards, Math.sin(lean)),
   };
 }
 
 /** Climbs to a higher orbit, stops dead, then turns on the spot to face the way it will jump. */
-export function leaving({ orbit, to }: Stay, { start, heading, shift }: Trip, progress: number): Pose {
+export function leaving({ orbit, to }: Stay, { start, heading, sweep, turnSeconds }: Trip, progress: number): Pose {
   if (!orbit) {
     // It drifts in, already facing the right way.
     const left = (1 - progress) * leaveSeconds * orbitSettings.outsideSpeed;
     return { position: add(start, heading, -left), direction: heading };
   }
-  const { climbShare, turnShare } = orbitSettings;
-  const climbed = climb(orbit, to, Math.min(progress / climbShare, 1), shift);
-  if (progress <= climbShare) return climbed;
+  const seconds = progress * leaveSeconds;
+  const climbSeconds = leaveSeconds - turnSeconds;
+  const climbed = climb(orbit, to, Math.min(seconds / climbSeconds, 1), climbSeconds, sweep);
+  if (seconds <= climbSeconds) return climbed;
   const { direction } = climbed;
-  const share = ease(Math.min((progress - climbShare) / turnShare, 1));
+  const share = ease((seconds - climbSeconds) / turnSeconds);
   const yaw = yawOf(direction) + wrap(yawOf(heading) - yawOf(direction)) * share;
   const pitch = pitchOf(direction) + (pitchOf(heading) - pitchOf(direction)) * share;
   return {

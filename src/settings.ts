@@ -215,9 +215,13 @@ export const settings = {
     period: 11,
     /** The height of the orbit that ships climb to before a jump, from the planet's centre. */
     jumpDistance: 6.8,
-    /** The shares of the time spent leaving that they climb for, and then turn on the spot for. */
-    climbShare: 0.375,
-    turnShare: 0.61,
+    /** The furthest they go round on the way, in radians per second of climbing. */
+    sharpestSweep: 1.3,
+    /** They stop there and turn on the spot, no faster than this in radians per second, for at least this long. */
+    sharpestTurn: 4.8,
+    leastTurnSeconds: 0.45,
+    /** Ships that climb for at least this long point their noses right along their path. */
+    fullLeanSeconds: 1.4,
     /** How far ships travel in a straight line between a jump and joining an orbit. */
     approach: 3.8,
     /** Ships leave enough room beside the planet they're leaving for a line this far from its centre. */
@@ -225,7 +229,7 @@ export const settings = {
     /** The closest that ships which share a height may come, if there's any choice. */
     keepApart: 0.5,
     /** How far jumps bend to miss things, least first. */
-    bends: [2, 4, 6, 8, 11, 14, 18, 23],
+    bends: [2, 4, 6, 8, 11, 14, 18, 23, 30],
     /** The least that a path may come to the centre of a planet, and of the star. */
     missPlanet: 3.6,
     missStar: 5,

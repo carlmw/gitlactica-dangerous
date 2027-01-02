@@ -47,15 +47,15 @@ test("a trip leaves one planet, jumps, and enters orbit at the next", () => {
 
 test("ships climb, stop, and turn on the spot before they jump", () => {
   const { leaveSeconds } = settings.ships;
-  const { climbShare, jumpDistance } = settings.orbits;
+  const { jumpDistance } = settings.orbits;
   const typical = buildSchedule(datasets.typical.create(), { speed: 6 * HOUR, skipsQuiet: true });
   let turned = 0;
   for (const route of typical.ships) {
     route.stays.slice(1).forEach((stay, i) => {
       const left = route.stays[i]!;
       if (!stay.repoId || !left.repoId) return;
-      const stops = left.to + leaveSeconds * climbShare;
       const jumpsAt = left.to + leaveSeconds;
+      const stops = jumpsAt - route.trips[i]!.turnSeconds;
       const stopped = ship(stops, route);
       expect(distance(stopped.position, typical.positions.get(left.repoId)!)).toBeCloseTo(jumpDistance);
       // It never backs round its orbit on the way up.
@@ -75,6 +75,34 @@ test("ships climb, stop, and turn on the spot before they jump", () => {
     });
   }
   expect(turned).toBeGreaterThan(200);
+});
+
+test("ships climb without any sudden push, brake or swing of the nose", () => {
+  const typical = buildSchedule(datasets.typical.create(), { speed: 6 * HOUR, skipsQuiet: true });
+  const step = 1 / 120;
+  const pushes: number[] = [];
+  for (const route of typical.ships) {
+    route.stays.slice(1).forEach((stay, i) => {
+      const left = route.stays[i]!;
+      if (!stay.repoId || !left.repoId) return;
+      const stops = left.to + settings.ships.leaveSeconds - route.trips[i]!.turnSeconds;
+      let hardest = 0;
+      // From before it leaves its orbit until after it stops.
+      for (let time = left.to - 0.05; time < stops + 0.05; time += step) {
+        const [a, b, c] = [time - step, time, time + step].map((each) => ship(each, route).position) as [Vector, Vector, Vector];
+        hardest = Math.max(hardest, distance(minus(c, b), minus(b, a)) / step ** 2);
+      }
+      pushes.push(hardest);
+      // Halfway up, its nose points roughly along its path. The quickest climbs are the least exact.
+      const middle = (left.to + stops) / 2;
+      const moved = minus(ship(middle + step, route).position, ship(middle - step, route).position);
+      expect(dot(ship(middle, route).direction, moved) / Math.hypot(...moved)).toBeGreaterThan(0.6);
+    });
+  }
+  pushes.sort((a, b) => a - b);
+  // In units per second per second. Only ships with a long turn to make have to hurry.
+  expect(pushes[Math.floor(pushes.length / 2)]).toBeLessThan(25);
+  expect(pushes.at(-1)).toBeLessThan(65);
 });
 
 test("ships climb, face where they are going, and arrive lined up with their new orbit", () => {
@@ -190,7 +218,7 @@ describe("ships that share a planet", () => {
 
 /**
  * The most that may change outside a jump, per second: units for position, and
- * radians for direction and up. Real ships reach about 15, 4.8 and 5.
+ * radians for direction and up. Real ships reach about 14, 4.8 and 5.
  */
 const FASTEST = 16;
 const SHARPEST_TURN = 5;
