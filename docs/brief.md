@@ -185,14 +185,14 @@ Made by Carl on 30 December 2026.
 
 ### Stage 2
 
-Settled with Carl on 1 January 2027, before writing the spec.
+Settled with Carl on 1 and 2 January 2027, before writing the spec. [Stage 2 checks](stage-2-checks.md) has what we tested, and **proposes changes to two of these**: what the map loads, and how blocks of time join.
 
 | Question | Decision | What follows |
 |---|---|---|
 | What do ships deliver? | **Merged pull requests, and commits pushed straight to the main branch** | A pull request arrives when it merges, brought by its author's ship. Commits that came from one are left out, so nothing counts twice. Direct pushes use the repo's main language until their own is loaded. The change bomb's 1,000-line limit needs raising, because pull requests are larger than commits. |
 | Which repos appear? | **All of them, in a system for each user or org** | There is nothing to pick. Stage 1's layout puts every planet around one star, so it has to change. |
 | What does planet size measure? | **Estimated lines** | Today's size in bytes is turned into lines, then worked backwards through each delivery. It is rough, so it sets how big a planet looks and is never shown as a number. |
-| How far back does the timeline go? | **All history, on one slider** | It opens on the last 90 days, and older work loads in the background or when you go there. Ships are planned in fixed blocks of time, each starting from the few weeks before it, so a date looks the same whatever loaded first. Older planet sizes are estimates until everything since has loaded. The slider needs to zoom, and playback needs a faster speed. |
+| How far back does the timeline go? | **All history, on one slider** | It opens on the last 90 days, and older work loads in the background or when you go there. Ships are planned in fixed blocks of time, so a date looks the same whatever loaded first. Starting each block a few weeks early [doesn't make them join](stage-2-checks.md#joining-blocks-of-time), so they need another way. Older planet sizes are estimates until everything since has loaded. The slider needs to zoom, and playback needs a faster speed. |
 | When does a system load? | **When it becomes the viewed system, or just before** | See [Loading](#loading). |
 | Which system do you see first? | **The one where the followed ship makes its first delivery** in the 90 days that open | There is always a viewed system. See [The viewed system](#the-viewed-system). |
 | Are private repos included? | **Yes, for people who can see them on GitHub** | To anyone else they don't exist, with no hint that something is missing. Private data is [never stored on our server](adr/0002-private-data.md), and access is checked each time it loads. The same address can show two people different scenes. |
@@ -202,7 +202,7 @@ Settled with Carl on 1 January 2027, before writing the spec.
 
 Work loads one system and one block of time at a time, in this order:
 
-1. **The map:** every system's repos, with their current size, main language and creation date. This is enough to draw all the planets.
+1. **The map:** every system's repos, with their current size, main language and creation date. This is enough to draw all the planets, but [there can be thousands](stage-2-checks.md#how-many-planets).
 2. **The followed ship's deliveries**, in every system. Its whole route is then known, so the next system can load before the ship gets there.
 3. **Everyone's deliveries in the viewed system**, around the current date.
 4. **Exact languages for direct pushes**, just ahead of the current date.
@@ -254,8 +254,8 @@ On 2 January 2027, Upstash's free plan allowed [250 MB of data and 500,000 comma
 
 None of these block stage 1.
 
-1. **Can GitHub reliably list every repo where a person has made deliveries**, private work included? *Check before the stage 2 spec is final.*
-2. **Does the scene run well with a few hundred planets** across several systems? Only 50 have been tested. *Check before the stage 2 spec is final.*
-3. **Do ships move smoothly where two blocks of time join?** Made-up data can test this. *Check before any GitHub work in stage 2.*
+1. **Can GitHub list a person's private deliveries?** It [can for public ones](stage-2-checks.md#finding-a-persons-repos). *Check before the stage 2 spec is final.*
+2. **Does the scene run well with several hundred planets, and with 3,000 in one system?** Only 50 have been tested. *Check before the stage 2 spec is final.*
+3. **Does letting ships catch up at each join look right?** See [the test results](stage-2-checks.md#joining-blocks-of-time). Made-up data can test this. *Check before any GitHub work in stage 2.*
 4. **What counts as healthy?** *Settle before stage 3.*
 5. **How is opt-in merging kept separate?** A GitHub App asks everyone for the same permissions, so this may need a second app. *Settle before stage 5.*
